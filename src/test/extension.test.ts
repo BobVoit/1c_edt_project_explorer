@@ -6,7 +6,7 @@ import * as vscode from 'vscode';
 import { discoverEdtProjects, EdtTreeProvider, getCategoryLabel } from '../edtTreeProvider';
 
 suite('1C: EDT Project Explorer', () => {
-	test('discovers EDT projects in workspace folders and nested project directories', () => {
+	test('discovers EDT projects in workspace folders and nested project directories', async () => {
 		const temporaryRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'edt-projects-'));
 		const nestedProject = path.join(temporaryRoot, 'repository', 'WMS5');
 		const directProject = path.join(temporaryRoot, 'standalone');
@@ -20,7 +20,7 @@ suite('1C: EDT Project Explorer', () => {
 			fs.mkdirSync(path.join(nonProject, 'src'), { recursive: true });
 
 			assert.deepStrictEqual(
-				discoverEdtProjects([temporaryRoot]).map(project => project.name),
+				(await discoverEdtProjects([temporaryRoot])).map(project => project.name),
 				['Standalone', 'WMS5'],
 			);
 		} finally {

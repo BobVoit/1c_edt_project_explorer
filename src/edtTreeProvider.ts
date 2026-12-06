@@ -233,24 +233,45 @@ interface EdtTreeNode {
 function isDirectory(targetPath: string): boolean {
 	try {
 		return fs.statSync(targetPath).isDirectory();
-	} catch (error) {
-		if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-			return false;
-		}
-		throw error;
+	} catch {
+		return false;
 	}
 }
 
-function isEdtProject(targetPath: string): boolean {
-	return isDirectory(targetPath) &&
-		fs.existsSync(path.join(targetPath, '.project')) &&
-		isDirectory(path.join(targetPath, 'src'));
+function readDirectory(directoryPath: string): fs.Dirent[] {
+	try {
+		return fs.readdirSync(directoryPath, { withFileTypes: true });
+	} catch {
+		return [];
+	}
 }
 
-function readProjectName(projectPath: string): string {
-	const descriptor = fs.readFileSync(path.join(projectPath, '.project'), 'utf8');
-	const name = /<name>\s*([^<]+?)\s*<\/name>/i.exec(descriptor)?.[1];
-	return name ? decodeXmlEntities(name) : path.basename(projectPath);
+async function isDirectoryAsync(targetPath: string): Promise<boolean> {
+	try {
+		return (await fs.promises.stat(targetPath)).isDirectory();
+	} catch {
+		return false;
+	}
+}
+
+async function pathExists(targetPath: string): Promise<boolean> {
+	return fs.promises.access(targetPath).then(() => true, () => false);
+}
+
+async function isEdtProject(targetPath: string): Promise<boolean> {
+	return await isDirectoryAsync(targetPath) &&
+		await pathExists(path.join(targetPath, '.project')) &&
+		await isDirectoryAsync(path.join(targetPath, 'src'));
+}
+
+async function readProjectName(projectPath: string): Promise<string> {
+	try {
+		const descriptor = await fs.promises.readFile(path.join(projectPath, '.project'), 'utf8');
+		const name = /<name>\s*([^<]+?)\s*<\/name>/i.exec(descriptor)?.[1];
+		return name ? decodeXmlEntities(name) : path.basename(projectPath);
+	} catch {
+		return path.basename(projectPath);
+	}
 }
 
 function decodeXmlEntities(value: string): string {
@@ -262,33 +283,31 @@ function decodeXmlEntities(value: string): string {
 		.replace(/&amp;/g, '&');
 }
 
-function projectAt(projectPath: string): EdtProject {
-	return { path: projectPath, name: readProjectName(projectPath) };
-}
-
-export function discoverEdtProjects(workspacePaths: readonly string[], maxDepth = 4): EdtProject[] {
+export async function discoverEdtProjects(workspacePaths: readonly string[], maxDepth = 4): Promise<EdtProject[]> {
 	const projects = new Map<string, EdtProject>();
 
-	const visit = (directoryPath: string, depth: number): void => {
-		if (isEdtProject(directoryPath)) {
+	const visit = async (directoryPath: string, depth: number): Promise<void> => {
+		if (await isEdtProject(directoryPath)) {
 			const normalizedPath = path.resolve(directoryPath);
-			projects.set(normalizedPath.toLowerCase(), projectAt(normalizedPath));
+			const key = process.platform === 'win32' ? normalizedPath.toLowerCase() : normalizedPath;
+			projects.set(key, { path: normalizedPath, name: await readProjectName(normalizedPath) });
 			return;
 		}
 
-		if (depth === 0 || !isDirectory(directoryPath)) {
+		if (depth === 0 || !await isDirectoryAsync(directoryPath)) {
 			return;
 		}
 
-		for (const entry of fs.readdirSync(directoryPath, { withFileTypes: true })) {
+		const entries = await fs.promises.readdir(directoryPath, { withFileTypes: true }).catch(() => []);
+		for (const entry of entries) {
 			if (entry.isDirectory() && !ignoredDirectoryNames.has(entry.name)) {
-				visit(path.join(directoryPath, entry.name), depth - 1);
+				await visit(path.join(directoryPath, entry.name), depth - 1);
 			}
 		}
 	};
 
 	for (const workspacePath of workspacePaths) {
-		visit(workspacePath, maxDepth);
+		await visit(workspacePath, maxDepth);
 	}
 
 	return [...projects.values()].sort((left, right) => left.name.localeCompare(right.name));
@@ -309,14 +328,18 @@ function isHiddenTreeFile(name: string): boolean {
 	return path.extname(name).toLowerCase() === '.lstr';
 }
 
-function metadataName(metadataPath: string): string {
-	const contents = fs.readFileSync(metadataPath, 'utf8');
-	const name = /<name>\s*([^<]+?)\s*<\/name>/i.exec(contents)?.[1];
-	return name ? decodeXmlEntities(name) : path.basename(metadataPath, path.extname(metadataPath));
+interface MetadataCollection {
+	readonly metadataType: string;
+	readonly items: readonly MetadataItem[];
+}
+
+interface MetadataInfo {
+	readonly name: string;
+	readonly collections: readonly MetadataCollection[];
 }
 
 function findMetadataFile(directoryPath: string): string | undefined {
-	const entry = fs.readdirSync(directoryPath, { withFileTypes: true })
+	const entry = readDirectory(directoryPath)
 		.find(child => child.isFile() && path.extname(child.name).toLowerCase() === '.mdo');
 	return entry ? path.join(directoryPath, entry.name) : undefined;
 }
@@ -339,8 +362,8 @@ function metadataCollectionNames(contents: string, metadataType: string): string
 	return names;
 }
 
-function readMetadataCollectionItems(metadataFile: string, metadataType: string): MetadataItem[] {
-	let contents = fs.readFileSync(metadataFile, 'utf8');
+function readMetadataCollectionItems(source: string, metadataType: string): MetadataItem[] {
+	let contents = source;
 	if (metadataType === 'Attributes') {
 		contents = contents.replace(/<tabularSections\b[^>]*>[\s\S]*?<\/tabularSections\s*>/gi, '');
 	}
@@ -364,14 +387,44 @@ function readMetadataCollectionItems(metadataFile: string, metadataType: string)
 	return items;
 }
 
+function parseMetadataInfo(metadataFile: string): MetadataInfo {
+	const fallbackName = path.basename(metadataFile, path.extname(metadataFile));
+	let contents: string;
+	try {
+		contents = fs.readFileSync(metadataFile, 'utf8');
+	} catch {
+		return { name: fallbackName, collections: [] };
+	}
+
+	const name = /<name>\s*([^<]+?)\s*<\/name>/i.exec(contents)?.[1];
+	return {
+		name: name ? decodeXmlEntities(name) : fallbackName,
+		collections: metadataCollectionTypes.map(metadataType => ({
+			metadataType,
+			items: readMetadataCollectionItems(contents, metadataType),
+		})),
+	};
+}
+
 export class EdtTreeProvider implements vscode.TreeDataProvider<EdtTreeNode> {
 	private readonly changeEmitter = new vscode.EventEmitter<EdtTreeNode | undefined>();
+	private readonly metadataInfoCache = new Map<string, MetadataInfo>();
 	readonly onDidChangeTreeData = this.changeEmitter.event;
 
 	constructor(private readonly assetsPath: string) {}
 
 	refresh(): void {
+		this.metadataInfoCache.clear();
 		this.changeEmitter.fire(undefined);
+	}
+
+	private readMetadataInfo(metadataFile: string): MetadataInfo {
+		let info = this.metadataInfoCache.get(metadataFile);
+		if (!info) {
+			info = parseMetadataInfo(metadataFile);
+			this.metadataInfoCache.set(metadataFile, info);
+		}
+		return info;
 	}
 
 	dispose(): void {
@@ -442,7 +495,9 @@ export class EdtTreeProvider implements vscode.TreeDataProvider<EdtTreeNode> {
 		return iconFile ? vscode.Uri.file(path.join(this.assetsPath, iconFile)) : undefined;
 	}
 
-	getChildren(node?: EdtTreeNode): EdtTreeNode[] {
+	getChildren(): Promise<EdtTreeNode[]>;
+	getChildren(node: EdtTreeNode): EdtTreeNode[];
+	getChildren(node?: EdtTreeNode): EdtTreeNode[] | Promise<EdtTreeNode[]> {
 		if (!node) {
 			return this.getProjectNodes();
 		}
@@ -493,8 +548,7 @@ export class EdtTreeProvider implements vscode.TreeDataProvider<EdtTreeNode> {
 	}
 
 	private getMetadataCollectionNodes(metadataFile: string): EdtTreeNode[] {
-		return metadataCollectionTypes.flatMap(metadataType => {
-			const metadataItems = readMetadataCollectionItems(metadataFile, metadataType);
+		return this.readMetadataInfo(metadataFile).collections.flatMap(({ metadataType, items: metadataItems }) => {
 			return metadataItems.length > 0
 				? [{
 					kind: 'metadataCollection',
@@ -508,9 +562,10 @@ export class EdtTreeProvider implements vscode.TreeDataProvider<EdtTreeNode> {
 		});
 	}
 
-	private getProjectNodes(): EdtTreeNode[] {
+	private async getProjectNodes(): Promise<EdtTreeNode[]> {
 		const workspacePaths = vscode.workspace.workspaceFolders?.map(folder => folder.uri.fsPath) ?? [];
-		return discoverEdtProjects(workspacePaths).map(project => ({
+		const projects = await discoverEdtProjects(workspacePaths);
+		return projects.map(project => ({
 			kind: 'project',
 			label: project.name,
 			path: project.path,
@@ -524,7 +579,7 @@ export class EdtTreeProvider implements vscode.TreeDataProvider<EdtTreeNode> {
 			return [];
 		}
 
-		const entries = fs.readdirSync(sourcePath, { withFileTypes: true })
+		const entries = readDirectory(sourcePath)
 			.filter(entry => entry.isDirectory())
 			.sort((left, right) => left.name.localeCompare(right.name));
 
@@ -561,7 +616,7 @@ export class EdtTreeProvider implements vscode.TreeDataProvider<EdtTreeNode> {
 	}
 
 	private getGroupedCategoryNodes(sourcePath: string, projectPath?: string): EdtTreeNode[] {
-		const entries = new Map(fs.readdirSync(sourcePath, { withFileTypes: true })
+		const entries = new Map(readDirectory(sourcePath)
 			.filter(entry => entry.isDirectory())
 			.map(entry => [entry.name, entry]));
 
@@ -583,7 +638,7 @@ export class EdtTreeProvider implements vscode.TreeDataProvider<EdtTreeNode> {
 	}
 
 	private getObjectNodes(category: EdtTreeNode): EdtTreeNode[] {
-		const entries = fs.readdirSync(category.path, { withFileTypes: true }).sort(sortEntries);
+		const entries = readDirectory(category.path).sort(sortEntries);
 		const nodes: EdtTreeNode[] = [];
 
 		for (const entry of entries) {
@@ -602,7 +657,7 @@ export class EdtTreeProvider implements vscode.TreeDataProvider<EdtTreeNode> {
 			} else if (entry.isFile() && path.extname(entry.name).toLowerCase() === '.mdo') {
 				nodes.push({
 					kind: 'object',
-					label: metadataName(entryPath),
+					label: this.readMetadataInfo(entryPath).name,
 					path: entryPath,
 					projectPath: category.projectPath,
 					metadataFile: entryPath,
@@ -621,7 +676,7 @@ export class EdtTreeProvider implements vscode.TreeDataProvider<EdtTreeNode> {
 			: undefined;
 		const nodes: EdtTreeNode[] = [];
 
-		for (const entry of fs.readdirSync(directoryPath, { withFileTypes: true })
+		for (const entry of readDirectory(directoryPath)
 			.filter(entry => entry.isDirectory() || (entry.isFile() && !isHiddenTreeFile(entry.name)))
 			.sort(sortEntries)) {
 			const entryPath = path.join(directoryPath, entry.name);
@@ -631,7 +686,7 @@ export class EdtTreeProvider implements vscode.TreeDataProvider<EdtTreeNode> {
 			if (metadataCollectionType && entry.isFile() && path.extname(entry.name).toLowerCase() === '.mdo') {
 				nodes.push({
 					kind: 'object',
-					label: metadataName(entryPath),
+					label: this.readMetadataInfo(entryPath).name,
 					path: entryPath,
 					metadataFile: entryPath,
 					metadataType: metadataCollectionType,
@@ -643,7 +698,7 @@ export class EdtTreeProvider implements vscode.TreeDataProvider<EdtTreeNode> {
 				if (childMetadataFile) {
 					nodes.push({
 						kind: 'object',
-						label: metadataName(childMetadataFile),
+						label: this.readMetadataInfo(childMetadataFile).name,
 						path: entryPath,
 						isDirectory: true,
 						metadataFile: childMetadataFile,
@@ -669,12 +724,11 @@ export class EdtTreeProvider implements vscode.TreeDataProvider<EdtTreeNode> {
 	private hasChildren(node: EdtTreeNode): boolean {
 		switch (node.kind) {
 			case 'project':
-				return isDirectory(path.join(node.path, 'src')) &&
-					fs.readdirSync(path.join(node.path, 'src'), { withFileTypes: true }).some(entry => entry.isDirectory());
+				return readDirectory(path.join(node.path, 'src')).some(entry => entry.isDirectory());
 			case 'group':
 				return this.getGroupedCategoryNodes(node.path, node.projectPath).length > 0;
 			case 'category':
-				return fs.readdirSync(node.path, { withFileTypes: true })
+				return readDirectory(node.path)
 					.some(entry => entry.isDirectory() || (entry.isFile() && path.extname(entry.name).toLowerCase() === '.mdo'));
 			case 'object':
 				return this.getObjectChildren(node).length > 0;
@@ -684,7 +738,7 @@ export class EdtTreeProvider implements vscode.TreeDataProvider<EdtTreeNode> {
 				return (node.metadataItems?.length ?? 0) > 0;
 			case 'directory':
 				return node.isDirectory === true &&
-					fs.readdirSync(node.path, { withFileTypes: true })
+					readDirectory(node.path)
 						.some(entry => entry.isDirectory() || (entry.isFile() && !isHiddenTreeFile(entry.name)));
 			case 'file':
 				return false;
