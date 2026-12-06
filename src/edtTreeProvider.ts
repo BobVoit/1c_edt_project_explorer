@@ -7,11 +7,12 @@ const categoryLabels: Record<string, string> = {
 	AccumulationRegisters: 'Регистры накопления',
 	AccountingRegisters: 'Регистры бухгалтерии',
 	BusinessProcesses: 'Бизнес-процессы',
-	CalculationRegisters: 'Регистры расчета',
+	Bots: 'Боты',
+	CalculationRegisters: 'Регистры расчёта',
 	Catalogs: 'Справочники',
 	ChartsOfAccounts: 'Планы счетов',
 	ChartsOfCharacteristicTypes: 'Планы видов характеристик',
-	ChartsOfCalculationTypes: 'Планы видов расчета',
+	ChartsOfCalculationTypes: 'Планы видов расчёта',
 	CommonAttributes: 'Общие реквизиты',
 	CommonCommands: 'Общие команды',
 	CommonForms: 'Общие формы',
@@ -27,18 +28,159 @@ const categoryLabels: Record<string, string> = {
 	Enums: 'Перечисления',
 	EventSubscriptions: 'Подписки на события',
 	ExchangePlans: 'Планы обмена',
+	ExternalDataSources: 'Внешние источники данных',
 	FilterCriteria: 'Критерии отбора',
 	FunctionalOptions: 'Функциональные опции',
 	FunctionalOptionsParameters: 'Параметры функциональных опций',
 	HTTPServices: 'HTTP-сервисы',
 	InformationRegisters: 'Регистры сведений',
+	IntegrationServices: 'Сервисы интеграции',
+	Languages: 'Языки',
+	PaletteColors: 'Цвета палитры',
 	Roles: 'Роли',
+	Reports: 'Отчёты',
 	ScheduledJobs: 'Регламентные задания',
 	SessionParameters: 'Параметры сеанса',
 	SettingsStorages: 'Хранилища настроек',
+	StyleItems: 'Элементы стиля',
+	Styles: 'Стили',
 	Subsystems: 'Подсистемы',
-	WebServices: 'Веб-сервисы',
-	XDTOPackages: 'Пакеты XDTO',
+	Tasks: 'Задачи',
+	WebServices: 'Web-сервисы',
+	WebSocketClients: 'WebSocket-клиенты',
+	WSReferences: 'WS-ссылки',
+	XDTOPackages: 'XDTO-пакеты',
+};
+
+const groupedMetadataTypes = [
+	'Subsystems',
+	'CommonModules',
+	'SessionParameters',
+	'Roles',
+	'CommonAttributes',
+	'ExchangePlans',
+	'FilterCriteria',
+	'EventSubscriptions',
+	'ScheduledJobs',
+	'Bots',
+	'FunctionalOptions',
+	'FunctionalOptionsParameters',
+	'DefinedTypes',
+	'SettingsStorages',
+	'CommonCommands',
+	'CommandGroups',
+	'CommonForms',
+	'CommonTemplates',
+	'CommonPictures',
+	'XDTOPackages',
+	'WebServices',
+	'HTTPServices',
+	'WSReferences',
+	'WebSocketClients',
+	'IntegrationServices',
+	'PaletteColors',
+	'StyleItems',
+	'Styles',
+	'Languages',
+];
+const groupedMetadataTypeSet = new Set(groupedMetadataTypes);
+
+const topLevelMetadataOrder = new Map([
+	['group', 0],
+	['Constants', 1],
+	['Catalogs', 2],
+	['Documents', 3],
+	['DocumentJournals', 4],
+	['Enums', 5],
+	['Reports', 6],
+	['DataProcessors', 7],
+	['ChartsOfCharacteristicTypes', 8],
+	['ChartsOfAccounts', 9],
+	['ChartsOfCalculationTypes', 10],
+	['InformationRegisters', 11],
+	['AccumulationRegisters', 12],
+	['AccountingRegisters', 13],
+	['CalculationRegisters', 14],
+	['BusinessProcesses', 15],
+	['Tasks', 16],
+	['ExternalDataSources', 17],
+]);
+
+const metadataIconFiles: Record<string, string> = {
+	Configuration: 'МетаданныеКонфигурация.svg',
+	AccumulationRegisters: 'МетаданныеРегистрыНакопления.png',
+	AccountingRegisters: 'МетаданныеРегистрыБухгалтерии.svg',
+	AccountingFlags: 'МетаданныеПризнакиУчета.svg',
+	AccountingFlagSubconto: 'МетаданныеПризнакиУчетаСубконто.svg',
+	AddressingAttributes: 'МетаданныеРеквизитыАдресации.svg',
+	Attributes: 'МетаданныеРеквизиты.svg',
+	Bots: 'МетаданныеБоты.svg',
+	BusinessProcesses: 'МетаданныеБизнесПроцессы.svg',
+	CalculationRegisters: 'МетаданныеРегистрыРасчета.svg',
+	Catalogs: 'МетаданныеСправочники.svg',
+	ChartsOfAccounts: 'МетаданныеПланыСчетов.svg',
+	ChartsOfCalculationTypes: 'МетаданныеПланыВидовРасчета.svg',
+	ChartsOfCharacteristicTypes: 'МетаданныеПланыВидовХарактеристик.svg',
+	CommandGroups: 'МетаданныеГруппыКоманд.svg',
+	Commands: 'МетаданныеКоманды.svg',
+	Common: 'МетаданныеОбщие.svg',
+	CommonAttributes: 'МетаданныеОбщиеРеквизиты.svg',
+	CommonCommands: 'МетаданныеОбщиеКоманды.svg',
+	CommonForms: 'МетаданныеОбщиеФормы.svg',
+	CommonModules: 'МетаданныеОбщиеМодули.svg',
+	CommonPictures: 'МетаданныеОбщиеКартинки.svg',
+	CommonTemplates: 'МетаданныеОбщиеМакеты.svg',
+	Constants: 'МетаданныеКонстанты.svg',
+	DataProcessors: 'МетаданныеОбработки.svg',
+	DefinedType: 'МетаданныеОпределяемыйТип.svg',
+	DefinedTypes: 'МетаданныеОпределяемыеТипы.svg',
+	Dimensions: 'МетаданныеИзмерения.svg',
+	DocumentJournals: 'МетаданныеЖурналыДокументов.svg',
+	Documents: 'МетаданныеДокументы.svg',
+	Enums: 'МетаданныеПеречисления.svg',
+	EnumerationValue: 'МетаданныеЗначениеПеречисления.svg',
+	EventSubscriptions: 'МетаданныеПодпискиНаСобытия.svg',
+	ExchangePlans: 'МетаданныеПланыОбмена.svg',
+	ExternalDataSources: 'МетаданныеВнешниеИсточникиДанных.svg',
+	ExternalDataSourceCubes: 'МетаданныеВнешниеИсточникиКубы.svg',
+	ExternalDataSourceFunctions: 'МетаданныеВнешниеИсточникиФункции.svg',
+	ExternalDataSourceTables: 'МетаданныеВнешниеИсточникиТаблицы.svg',
+	ExternalDataSourceTableDimensions: 'МетаданныеВнешниеИсточникиТаблицыИзмерений.png',
+	FilterCriteria: 'МетаданныеКритерииОтбора.svg',
+	Forms: 'МетаданныеФормы.svg',
+	FunctionalOptions: 'МетаданныеФункциональныеОпции.svg',
+	FunctionalOptionsParameters: 'МетаданныеПараметрыФункциональныхОпций.svg',
+	Graphs: 'МетаданныеГрафы.svg',
+	HTTPServices: 'МетаданныеHTTPСервисы.svg',
+	HTTPServiceURLTemplates: 'МетаданныеHTTPСервисыШаблоныURL.svg',
+	HTTPServiceURLTemplateMethods: 'МетаданныеHTTPСервисыШаблоныURLМетоды.png',
+	InformationRegisters: 'МетаданныеРегистрыСведений.svg',
+	Languages: 'МетаданныеЯзыки.svg',
+	Layouts: 'МетаданныеМакеты.svg',
+	Measures: 'МетаданныеИзмерения.svg',
+	Modules: 'МетаданныеОбщиеМодули.svg',
+	Parameters: 'МетаданныеПараметрыСеанса.svg',
+	Recalculations: 'МетаданныеПерерасчеты.svg',
+	Resources: 'МетаданныеРесурсы.svg',
+	Roles: 'МетаданныеРоли.svg',
+	ScheduledJobs: 'МетаданныеРегламентныеЗадания.svg',
+	Sequences: 'МетаданныеПоследовательности.svg',
+	SessionParameters: 'МетаданныеПараметрыСеанса.svg',
+	SettingsStorages: 'МетаданныеХранилищаНастроек.svg',
+	StandardAttributes: 'МетаданныеСтандартныеРеквизиты.svg',
+	StandardTabularSections: 'МетаданныеСтандартныеТабличныеЧасти.svg',
+	StyleItems: 'МетаданныеЭлементыСтиля.svg',
+	Styles: 'МетаданныеСтили.svg',
+	Subsystems: 'МетаданныеПодсистемы.svg',
+	TabularSections: 'МетаданныеТабличныеЧасти.svg',
+	Tasks: 'МетаданныеЗадачи.svg',
+	Templates: 'МетаданныеМакеты.svg',
+	Reports: 'МетаданныеОтчеты.svg',
+	WebServices: 'МетаданныеWebСервисы.svg',
+	WebServiceOperations: 'МетаданныеWebСервисыОперации.svg',
+	WebServiceOperationParameters: 'МетаданныеWebСервисыОперацииПараметры.svg',
+	WSReferences: 'МетаданныеWSСсылки.svg',
+	XDTOPackages: 'МетаданныеПакетыXDTO.svg',
 };
 
 const ignoredDirectoryNames = new Set([
@@ -53,7 +195,7 @@ export interface EdtProject {
 	readonly name: string;
 }
 
-type NodeKind = 'project' | 'category' | 'object' | 'directory' | 'file';
+type NodeKind = 'project' | 'group' | 'category' | 'object' | 'directory' | 'file';
 
 interface EdtTreeNode {
 	readonly kind: NodeKind;
@@ -62,6 +204,7 @@ interface EdtTreeNode {
 	readonly projectPath?: string;
 	readonly isDirectory?: boolean;
 	readonly metadataFile?: string;
+	readonly metadataType?: string;
 	readonly tooltip?: string;
 }
 
@@ -150,6 +293,8 @@ export class EdtTreeProvider implements vscode.TreeDataProvider<EdtTreeNode> {
 	private readonly changeEmitter = new vscode.EventEmitter<EdtTreeNode | undefined>();
 	readonly onDidChangeTreeData = this.changeEmitter.event;
 
+	constructor(private readonly assetsPath: string) {}
+
 	refresh(): void {
 		this.changeEmitter.fire(undefined);
 	}
@@ -171,11 +316,14 @@ export class EdtTreeProvider implements vscode.TreeDataProvider<EdtTreeNode> {
 			case 'project':
 				item.iconPath = new vscode.ThemeIcon('project');
 				break;
+			case 'group':
+				item.iconPath = this.metadataIcon('Common') ?? new vscode.ThemeIcon('folder');
+				break;
 			case 'category':
-				item.iconPath = new vscode.ThemeIcon('symbol-namespace');
+				item.iconPath = this.metadataIcon(node.metadataType) ?? new vscode.ThemeIcon('symbol-namespace');
 				break;
 			case 'object':
-				item.iconPath = new vscode.ThemeIcon('symbol-class');
+				item.iconPath = this.metadataIcon(node.metadataType) ?? new vscode.ThemeIcon('symbol-class');
 				if (node.metadataFile) {
 					item.command = {
 						command: 'vscode.open',
@@ -185,7 +333,7 @@ export class EdtTreeProvider implements vscode.TreeDataProvider<EdtTreeNode> {
 				}
 				break;
 			case 'directory':
-				item.iconPath = new vscode.ThemeIcon('folder');
+				item.iconPath = this.metadataIcon(node.metadataType) ?? new vscode.ThemeIcon('folder');
 				break;
 			case 'file':
 				item.iconPath = new vscode.ThemeIcon('file');
@@ -201,6 +349,11 @@ export class EdtTreeProvider implements vscode.TreeDataProvider<EdtTreeNode> {
 		return item;
 	}
 
+	private metadataIcon(metadataType?: string): vscode.Uri | undefined {
+		const iconFile = metadataType ? metadataIconFiles[metadataType] : undefined;
+		return iconFile ? vscode.Uri.file(path.join(this.assetsPath, iconFile)) : undefined;
+	}
+
 	getChildren(node?: EdtTreeNode): EdtTreeNode[] {
 		if (!node) {
 			return this.getProjectNodes();
@@ -209,6 +362,8 @@ export class EdtTreeProvider implements vscode.TreeDataProvider<EdtTreeNode> {
 		switch (node.kind) {
 			case 'project':
 				return this.getCategoryNodes(node);
+			case 'group':
+				return this.getGroupedCategoryNodes(node.path, node.projectPath);
 			case 'category':
 				return this.getObjectNodes(node);
 			case 'object':
@@ -237,23 +392,60 @@ export class EdtTreeProvider implements vscode.TreeDataProvider<EdtTreeNode> {
 
 		const entries = fs.readdirSync(sourcePath, { withFileTypes: true })
 			.filter(entry => entry.isDirectory())
-			.sort((left, right) => {
-				if (left.name === 'Configuration') {
-					return -1;
-				}
-				if (right.name === 'Configuration') {
-					return 1;
-				}
-				return getCategoryLabel(left.name).localeCompare(getCategoryLabel(right.name), 'ru', { sensitivity: 'base' });
-			});
+			.sort((left, right) => left.name.localeCompare(right.name));
 
-		return entries.map(entry => ({
+		const groupedEntries = new Set(entries
+			.filter(entry => groupedMetadataTypeSet.has(entry.name))
+			.map(entry => entry.name));
+		const nodes = entries
+			.filter(entry => !groupedMetadataTypeSet.has(entry.name))
+			.map(entry => this.categoryNode(sourcePath, project.path, entry));
+
+		if (groupedEntries.size > 0) {
+			nodes.push({
+				kind: 'group',
+				label: 'Общие',
+				path: sourcePath,
+				projectPath: project.path,
+				metadataType: 'Common',
+				tooltip: 'Общие метаданные',
+			});
+		}
+
+		return nodes.sort((left, right) => {
+			const leftOrder = left.metadataType === 'Configuration'
+				? -1
+				: topLevelMetadataOrder.get(left.kind === 'group' ? 'group' : left.metadataType ?? '') ?? topLevelMetadataOrder.size;
+			const rightOrder = right.metadataType === 'Configuration'
+				? -1
+				: topLevelMetadataOrder.get(right.kind === 'group' ? 'group' : right.metadataType ?? '') ?? topLevelMetadataOrder.size;
+			if (leftOrder !== rightOrder) {
+				return leftOrder - rightOrder;
+			}
+			return left.label.localeCompare(right.label, 'ru', { sensitivity: 'base' });
+		});
+	}
+
+	private getGroupedCategoryNodes(sourcePath: string, projectPath?: string): EdtTreeNode[] {
+		const entries = new Map(fs.readdirSync(sourcePath, { withFileTypes: true })
+			.filter(entry => entry.isDirectory())
+			.map(entry => [entry.name, entry]));
+
+		return groupedMetadataTypes.flatMap(metadataType => {
+			const entry = entries.get(metadataType);
+			return entry ? [this.categoryNode(sourcePath, projectPath, entry)] : [];
+		});
+	}
+
+	private categoryNode(sourcePath: string, projectPath: string | undefined, entry: fs.Dirent): EdtTreeNode {
+		return {
 			kind: 'category',
 			label: getCategoryLabel(entry.name),
 			path: path.join(sourcePath, entry.name),
-			projectPath: project.path,
+			projectPath,
+			metadataType: entry.name,
 			tooltip: entry.name,
-		}));
+		};
 	}
 
 	private getObjectNodes(category: EdtTreeNode): EdtTreeNode[] {
@@ -272,6 +464,7 @@ export class EdtTreeProvider implements vscode.TreeDataProvider<EdtTreeNode> {
 					projectPath: category.projectPath,
 					isDirectory: true,
 					metadataFile: metadata ? path.join(entryPath, metadata.name) : undefined,
+					metadataType: category.metadataType,
 				});
 			} else if (entry.isFile() && path.extname(entry.name).toLowerCase() === '.mdo') {
 				nodes.push({
@@ -280,6 +473,7 @@ export class EdtTreeProvider implements vscode.TreeDataProvider<EdtTreeNode> {
 					path: entryPath,
 					projectPath: category.projectPath,
 					metadataFile: entryPath,
+					metadataType: category.metadataType,
 				});
 			}
 		}
@@ -298,6 +492,7 @@ export class EdtTreeProvider implements vscode.TreeDataProvider<EdtTreeNode> {
 					label: entry.name,
 					path: entryPath,
 					isDirectory: entry.isDirectory(),
+					metadataType: entry.isDirectory() ? entry.name : undefined,
 				};
 			});
 	}
@@ -307,6 +502,8 @@ export class EdtTreeProvider implements vscode.TreeDataProvider<EdtTreeNode> {
 			case 'project':
 				return isDirectory(path.join(node.path, 'src')) &&
 					fs.readdirSync(path.join(node.path, 'src'), { withFileTypes: true }).some(entry => entry.isDirectory());
+			case 'group':
+				return this.getGroupedCategoryNodes(node.path, node.projectPath).length > 0;
 			case 'category':
 				return fs.readdirSync(node.path, { withFileTypes: true })
 					.some(entry => entry.isDirectory() || (entry.isFile() && path.extname(entry.name).toLowerCase() === '.mdo'));

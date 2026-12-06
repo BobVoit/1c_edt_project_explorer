@@ -3,7 +3,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
-import { discoverEdtProjects, getCategoryLabel } from '../edtTreeProvider';
+import { discoverEdtProjects, EdtTreeProvider, getCategoryLabel } from '../edtTreeProvider';
 
 suite('1C: EDT Project Explorer', () => {
 	test('discovers EDT projects in workspace folders and nested project directories', () => {
@@ -31,6 +31,211 @@ suite('1C: EDT Project Explorer', () => {
 	test('translates known metadata categories and preserves unknown category names', () => {
 		assert.strictEqual(getCategoryLabel('Catalogs'), 'Справочники');
 		assert.strictEqual(getCategoryLabel('CustomMetadata'), 'CustomMetadata');
+	});
+
+	test('uses metadata icons for categories, objects, and their nested folders', () => {
+		const assetsPath = path.resolve(__dirname, '..', '..', 'assets');
+		const temporaryRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'edt-icons-'));
+		const categoryPath = path.join(temporaryRoot, 'Catalogs');
+		const objectPath = path.join(categoryPath, 'Products');
+		fs.mkdirSync(path.join(objectPath, 'Forms'), { recursive: true });
+
+		const provider = new EdtTreeProvider(assetsPath);
+		try {
+			const categoryNode = {
+				kind: 'category' as const,
+				label: 'Справочники',
+				path: categoryPath,
+				metadataType: 'Catalogs',
+			};
+			const categoryIcon = provider.getTreeItem(categoryNode).iconPath;
+			assert.ok(categoryIcon instanceof vscode.Uri);
+			assert.strictEqual(categoryIcon.fsPath, path.join(assetsPath, 'МетаданныеСправочники.svg'));
+
+			const objectNode = provider.getChildren(categoryNode)[0];
+			assert.ok(objectNode);
+			const objectIcon = provider.getTreeItem(objectNode).iconPath;
+			assert.ok(objectIcon instanceof vscode.Uri);
+			assert.strictEqual(objectIcon.fsPath, path.join(assetsPath, 'МетаданныеСправочники.svg'));
+
+			const formFolder = provider.getChildren(objectNode)[0];
+			assert.ok(formFolder);
+			const folderIcon = provider.getTreeItem(formFolder).iconPath;
+			assert.ok(folderIcon instanceof vscode.Uri);
+			assert.strictEqual(folderIcon.fsPath, path.join(assetsPath, 'МетаданныеФормы.svg'));
+		} finally {
+			provider.dispose();
+			fs.rmSync(temporaryRoot, { recursive: true, force: true });
+		}
+	});
+
+	test('groups selected metadata categories in the requested order', () => {
+		const assetsPath = path.resolve(__dirname, '..', '..', 'assets');
+		const temporaryRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'edt-groups-'));
+		const sourcePath = path.join(temporaryRoot, 'src');
+		const metadataTypes = [
+			'Subsystems',
+			'CommonModules',
+			'SessionParameters',
+			'Roles',
+			'CommonAttributes',
+			'ExchangePlans',
+			'FilterCriteria',
+			'EventSubscriptions',
+			'ScheduledJobs',
+			'Bots',
+			'FunctionalOptions',
+			'FunctionalOptionsParameters',
+			'DefinedTypes',
+			'SettingsStorages',
+			'CommonCommands',
+			'CommandGroups',
+			'CommonForms',
+			'CommonTemplates',
+			'CommonPictures',
+			'XDTOPackages',
+			'WebServices',
+			'HTTPServices',
+			'WSReferences',
+			'WebSocketClients',
+			'IntegrationServices',
+			'PaletteColors',
+			'StyleItems',
+			'Styles',
+			'Languages',
+		];
+
+		try {
+			for (const metadataType of [...metadataTypes].reverse()) {
+				fs.mkdirSync(path.join(sourcePath, metadataType), { recursive: true });
+			}
+			fs.mkdirSync(path.join(sourcePath, 'Catalogs'));
+
+			const provider = new EdtTreeProvider(assetsPath);
+			try {
+				const rootNodes = provider.getChildren({
+					kind: 'project',
+					label: 'Test project',
+					path: temporaryRoot,
+				});
+				const groupNode = rootNodes.find(node => node.kind === 'group');
+				assert.ok(groupNode);
+				assert.ok(rootNodes.some(node => node.kind === 'category' && node.metadataType === 'Catalogs'));
+
+				const groupIcon = provider.getTreeItem(groupNode).iconPath;
+				assert.ok(groupIcon instanceof vscode.Uri);
+				assert.strictEqual(groupIcon.fsPath, path.join(assetsPath, 'МетаданныеОбщие.svg'));
+
+				assert.deepStrictEqual(
+					provider.getChildren(groupNode).map(node => node.label),
+					[
+						'Подсистемы',
+						'Общие модули',
+						'Параметры сеанса',
+						'Роли',
+						'Общие реквизиты',
+						'Планы обмена',
+						'Критерии отбора',
+						'Подписки на события',
+						'Регламентные задания',
+						'Боты',
+						'Функциональные опции',
+						'Параметры функциональных опций',
+						'Определяемые типы',
+						'Хранилища настроек',
+						'Общие команды',
+						'Группы команд',
+						'Общие формы',
+						'Общие макеты',
+						'Общие картинки',
+						'XDTO-пакеты',
+						'Web-сервисы',
+						'HTTP-сервисы',
+						'WS-ссылки',
+						'WebSocket-клиенты',
+						'Сервисы интеграции',
+						'Цвета палитры',
+						'Элементы стиля',
+						'Стили',
+						'Языки',
+					],
+				);
+			} finally {
+				provider.dispose();
+			}
+		} finally {
+			fs.rmSync(temporaryRoot, { recursive: true, force: true });
+		}
+	});
+
+	test('orders top-level metadata categories by the configured order', () => {
+		const temporaryRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'edt-category-order-'));
+		const sourcePath = path.join(temporaryRoot, 'src');
+		const orderedMetadataTypes = [
+			'Constants',
+			'Catalogs',
+			'Documents',
+			'DocumentJournals',
+			'Enums',
+			'Reports',
+			'DataProcessors',
+			'ChartsOfCharacteristicTypes',
+			'ChartsOfAccounts',
+			'ChartsOfCalculationTypes',
+			'InformationRegisters',
+			'AccumulationRegisters',
+			'AccountingRegisters',
+			'CalculationRegisters',
+			'BusinessProcesses',
+			'Tasks',
+			'ExternalDataSources',
+		];
+		const expectedLabels = [
+			'Конфигурация',
+			'Общие',
+			'Константы',
+			'Справочники',
+			'Документы',
+			'Журналы документов',
+			'Перечисления',
+			'Отчёты',
+			'Обработки',
+			'Планы видов характеристик',
+			'Планы счетов',
+			'Планы видов расчёта',
+			'Регистры сведений',
+			'Регистры накопления',
+			'Регистры бухгалтерии',
+			'Регистры расчёта',
+			'Бизнес-процессы',
+			'Задачи',
+			'Внешние источники данных',
+		];
+
+		try {
+			for (const metadataType of [
+				'Configuration',
+				'Subsystems',
+				...orderedMetadataTypes,
+			].reverse()) {
+				fs.mkdirSync(path.join(sourcePath, metadataType), { recursive: true });
+			}
+
+			const provider = new EdtTreeProvider(path.resolve(__dirname, '..', '..', 'assets'));
+			try {
+				const rootNodes = provider.getChildren({
+					kind: 'project',
+					label: 'Test project',
+					path: temporaryRoot,
+				});
+				assert.deepStrictEqual(rootNodes.slice(0, expectedLabels.length).map(node => node.label), expectedLabels);
+				assert.strictEqual(rootNodes.length, expectedLabels.length);
+			} finally {
+				provider.dispose();
+			}
+		} finally {
+			fs.rmSync(temporaryRoot, { recursive: true, force: true });
+		}
 	});
 
 	test('activates and registers the refresh command', async () => {

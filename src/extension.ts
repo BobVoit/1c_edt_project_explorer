@@ -2,7 +2,7 @@ import * as vscode from 'vscode';
 import { EdtTreeProvider } from './edtTreeProvider';
 
 export function activate(context: vscode.ExtensionContext): void {
-	const treeProvider = new EdtTreeProvider();
+	const treeProvider = new EdtTreeProvider(context.asAbsolutePath('assets'));
 	context.subscriptions.push(
 		treeProvider,
 		vscode.window.createTreeView('edtExplorer', {
