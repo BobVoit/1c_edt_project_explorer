@@ -3,7 +3,12 @@
   "displayName": "1C: EDT Project Explorer",
   "description": "Browse 1C:Enterprise Development Tools projects in a Configuration-like tree.",
   "publisher": "your-publisher-id",
-  "version": "0.0.1",
+  "version": "1.0.0",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/BobVoit/1c_edt_project_explorer.git"
+  },
   "engines": {
     "vscode": "^1.146.0"
   },
