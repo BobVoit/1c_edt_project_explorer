@@ -7,7 +7,7 @@ Browse 1C:Enterprise Development Tools (EDT) projects in a Configuration-like tr
 - Finds EDT projects in open workspace folders and up to four directory levels below them. A project is identified by its `.project` file and `src` directory.
 - Displays configuration metadata categories with Russian labels (for example, `Catalogs` as **Справочники** and `Documents` as **Документы**).
 - Groups metadata objects by their `.mdo` files and shows related forms, modules, and other files below each object.
-- Shows object attributes, tabular sections, dimensions, and resources as named metadata items where those collections exist.
+- Shows object attributes, tabular sections and their attributes, dimensions, and resources as named metadata items where those collections exist.
 - Opens an object's `.mdo` file when its tree item is selected. Individual files can also be opened from the tree.
 - Refreshes automatically when a project descriptor or `.mdo` file changes. Use the refresh button in the view title for other filesystem changes.
 
@@ -76,7 +76,7 @@ The current package has no repository URL or license selected, so `vsce` reports
 - Находит EDT-проекты в открытых папках рабочей области и на глубине до четырёх каталогов. Проект определяется по файлу `.project` и каталогу `src`.
 - Показывает категории метаданных с русскими названиями (например, `Catalogs` отображается как **Справочники**, а `Documents` — как **Документы**).
 - Группирует объекты метаданных по файлам `.mdo` и показывает связанные формы, модули и другие файлы внутри объекта.
-- Показывает реквизиты, табличные части, измерения и ресурсы объектов метаданных как отдельные именованные элементы, если такие коллекции есть у объекта.
+- Показывает реквизиты, табличные части и их реквизиты, измерения и ресурсы объектов метаданных как отдельные именованные элементы, если такие коллекции есть у объекта.
 - Открывает файл `.mdo` при выборе объекта. Отдельные файлы также можно открывать из дерева.
 - Обновляет дерево при изменении `.project` или `.mdo`. Для остальных файлов используйте кнопку обновления в заголовке представления.
 

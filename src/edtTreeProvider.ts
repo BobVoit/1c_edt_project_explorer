@@ -206,6 +206,11 @@ const ignoredDirectoryNames = new Set([
 	'node_modules',
 ]);
 
+interface MetadataItem {
+	readonly name: string;
+	readonly children?: readonly string[];
+}
+
 export interface EdtProject {
 	readonly path: string;
 	readonly name: string;
@@ -221,7 +226,7 @@ interface EdtTreeNode {
 	readonly isDirectory?: boolean;
 	readonly metadataFile?: string;
 	readonly metadataType?: string;
-	readonly metadataItems?: readonly string[];
+	readonly metadataItems?: readonly MetadataItem[];
 	readonly tooltip?: string;
 }
 
@@ -312,13 +317,12 @@ function findMetadataFile(directoryPath: string): string | undefined {
 	return entry ? path.join(directoryPath, entry.name) : undefined;
 }
 
-function readMetadataCollectionNames(metadataFile: string, metadataType: string): string[] {
+function metadataCollectionNames(contents: string, metadataType: string): string[] {
 	const tag = metadataCollectionTags[metadataType];
 	if (!tag) {
 		return [];
 	}
 
-	const contents = fs.readFileSync(metadataFile, 'utf8');
 	const collectionPattern = new RegExp(`<${tag}\\b[^>]*>([\\s\\S]*?)<\\/${tag}\\s*>`, 'gi');
 	const names: string[] = [];
 	let collection: RegExpExecArray | null;
@@ -329,6 +333,31 @@ function readMetadataCollectionNames(metadataFile: string, metadataType: string)
 		}
 	}
 	return names;
+}
+
+function readMetadataCollectionItems(metadataFile: string, metadataType: string): MetadataItem[] {
+	let contents = fs.readFileSync(metadataFile, 'utf8');
+	if (metadataType === 'Attributes') {
+		contents = contents.replace(/<tabularSections\b[^>]*>[\s\S]*?<\/tabularSections\s*>/gi, '');
+	}
+
+	if (metadataType !== 'TabularSections') {
+		return metadataCollectionNames(contents, metadataType).map(name => ({ name }));
+	}
+
+	const sections = /<tabularSections\b[^>]*>([\s\S]*?)<\/tabularSections\s*>/gi;
+	const items: MetadataItem[] = [];
+	let section: RegExpExecArray | null;
+	while ((section = sections.exec(contents)) !== null) {
+		const name = /<name\b[^>]*>([\s\S]*?)<\/name\s*>/i.exec(section[1])?.[1]?.trim();
+		if (name) {
+			items.push({
+				name: decodeXmlEntities(name),
+				children: metadataCollectionNames(section[1], 'Attributes'),
+			});
+		}
+	}
+	return items;
 }
 
 export class EdtTreeProvider implements vscode.TreeDataProvider<EdtTreeNode> {
@@ -424,16 +453,24 @@ export class EdtTreeProvider implements vscode.TreeDataProvider<EdtTreeNode> {
 			case 'object':
 				return this.getObjectChildren(node);
 			case 'metadataCollection':
-				return (node.metadataItems ?? []).map(name => ({
+				return (node.metadataItems ?? []).map(metadataItem => ({
 					kind: 'metadataProperty',
-					label: name,
-					path: `${node.path}#${name}`,
+					label: metadataItem.name,
+					path: `${node.path}#${metadataItem.name}`,
 					metadataFile: node.metadataFile,
 					metadataType: node.metadataType,
+					metadataItems: metadataItem.children?.map(name => ({ name })),
 				}));
 			case 'directory':
 				return node.isDirectory ? this.getFileNodes(node.path) : [];
 			case 'metadataProperty':
+				return (node.metadataItems ?? []).map(metadataItem => ({
+					kind: 'metadataProperty',
+					label: metadataItem.name,
+					path: `${node.path}#${metadataItem.name}`,
+					metadataFile: node.metadataFile,
+					metadataType: node.metadataType === 'TabularSections' ? 'Attributes' : node.metadataType,
+				}));
 			case 'file':
 				return [];
 		}
@@ -453,7 +490,7 @@ export class EdtTreeProvider implements vscode.TreeDataProvider<EdtTreeNode> {
 
 	private getMetadataCollectionNodes(metadataFile: string): EdtTreeNode[] {
 		return metadataCollectionTypes.flatMap(metadataType => {
-			const metadataItems = readMetadataCollectionNames(metadataFile, metadataType);
+			const metadataItems = readMetadataCollectionItems(metadataFile, metadataType);
 			return metadataItems.length > 0
 				? [{
 					kind: 'metadataCollection',
@@ -640,10 +677,8 @@ export class EdtTreeProvider implements vscode.TreeDataProvider<EdtTreeNode> {
 			case 'metadataCollection':
 				return (node.metadataItems?.length ?? 0) > 0;
 			case 'metadataProperty':
+				return (node.metadataItems?.length ?? 0) > 0;
 			case 'directory':
-				if (node.kind === 'metadataProperty') {
-					return false;
-				}
 				return node.isDirectory === true &&
 					fs.readdirSync(node.path, { withFileTypes: true }).some(entry => entry.isDirectory() || entry.isFile());
 			case 'file':

@@ -123,6 +123,12 @@ suite('1C: EDT Project Explorer', () => {
 				'Измерения',
 				'Ресурсы',
 			]);
+			const attributes = collectionNodes.find(node => node.label === 'Реквизиты');
+			assert.ok(attributes);
+			assert.deepStrictEqual(
+				provider.getChildren(attributes).map(node => node.label),
+				['Article property'],
+			);
 
 			for (const [collectionLabel, expectedName] of [
 				['Реквизиты', 'Article property'],
@@ -138,6 +144,14 @@ suite('1C: EDT Project Explorer', () => {
 				const item = provider.getTreeItem(propertyNode);
 				assert.strictEqual(item.contextValue, 'edtMetadataProperty');
 				assert.strictEqual(item.command?.command, 'vscode.open');
+				if (collectionLabel === 'Табличные части') {
+					const tabularSectionAttributes = provider.getChildren(propertyNode);
+					assert.deepStrictEqual(tabularSectionAttributes.map(node => node.label), ['Offer name']);
+					assert.strictEqual(
+						provider.getTreeItem(tabularSectionAttributes[0]).iconPath?.toString(),
+						vscode.Uri.file(path.join(assetsPath, 'МетаданныеРеквизиты.svg')).toString(),
+					);
+				}
 			}
 		} finally {
 			provider.dispose();
