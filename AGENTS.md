@@ -8,4 +8,6 @@
 <type>[optional scope]: <description>
 ```
 
-Например: `feat: add project search` или `fix(explorer): handle missing folders`.
+Текст описания коммита должен быть на русском языке.
+
+Например: `feat: добавить поиск проектов` или `fix(explorer): обработать отсутствующие каталоги`.
