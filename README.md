@@ -1,71 +1,133 @@
-# vscode-extencion README
+# 1C: EDT Project Explorer
 
-This is the README for your extension "vscode-extencion". After writing up a brief description, we recommend including the following sections.
+Browse 1C:Enterprise Development Tools (EDT) projects in a Configuration-like tree in the VS Code Explorer.
 
 ## Features
 
-Describe specific features of your extension including screenshots of your extension in action. Image paths are relative to this README file.
-
-For example if there is an image subfolder under your extension project workspace:
-
-\!\[feature X\]\(images/feature-x.png\)
-
-> Tip: Many popular extensions utilize animations. This is an excellent way to show off your extension! We recommend short, focused animations that are easy to follow.
+- Finds EDT projects in open workspace folders and up to four directory levels below them. A project is identified by its `.project` file and `src` directory.
+- Displays configuration metadata categories with Russian labels (for example, `Catalogs` as **Справочники** and `Documents` as **Документы**).
+- Groups metadata objects by their `.mdo` files and shows related forms, modules, and other files below each object.
+- Opens an object's `.mdo` file when its tree item is selected. Individual files can also be opened from the tree.
+- Refreshes automatically when a project descriptor or `.mdo` file changes. Use the refresh button in the view title for other filesystem changes.
 
 ## Requirements
 
-If you have any requirements or dependencies, add a section describing those and how to install and configure them.
+- Visual Studio Code 1.146.0 or later.
+- Node.js and npm to build, test, or package the extension.
+- An EDT project containing a `.project` descriptor and a `src` directory.
 
-## Extension Settings
+## Usage
 
-Include if your extension adds any VS Code settings through the `contributes.configuration` extension point.
+1. Open an EDT project folder, or a parent folder containing one or more EDT projects, in VS Code.
+2. Open the **Explorer** view and expand **1C: EDT**.
+3. Expand a project, then a metadata category and object. Select an object to open its `.mdo` file; expand it to browse its forms, BSL modules, and other resources.
+4. Use the view's refresh button after adding or removing files that are not `.mdo` files.
 
-For example:
+The extension reads the EDT folder structure directly; it does not modify project files or require 1C:EDT to be installed.
 
-This extension contributes the following settings:
+## Development and debugging
 
-* `myExtension.enable`: Enable/disable this extension.
-* `myExtension.thing`: Set to `blah` to do something.
+1. Run `npm install` in the extension directory.
+2. Press **F5** in this workspace to launch an Extension Development Host.
+3. In the new VS Code window, open an EDT project or a parent folder containing EDT projects. The **1C: EDT** view should appear in Explorer.
+4. Set breakpoints in `src/edtTreeProvider.ts` or `src/extension.ts`. Use the original VS Code window's **Run and Debug** controls to pause, continue, and inspect the extension host.
+5. To rebuild and lint without launching the debugger, run `npm run compile`. To run the extension tests, run `npm test`.
 
-## Known Issues
+The extension host's output and errors are available in the original window's **Debug Console**.
 
-Calling out known issues can help limit users opening duplicate issues against your extension.
+### If F5 starts Tester 1C instead
 
-## Release Notes
+The **Tester 1C** extension assigns `F5` to its `extension.run` command whenever an editor has focus. To debug this extension, choose **Run Extension** in **Run and Debug** and click the green start button, or run **Debug: Start Debugging** from the Command Palette (`Ctrl+Shift+P`). To keep using F5, open **Keyboard Shortcuts** (`Ctrl+K`, `Ctrl+S`), search for `extension.run` or `@ext:reshitko.tester`, and remove or change Tester 1C's F5 binding.
 
-Users appreciate release notes as you update your extension.
+## Build and deployment
 
-### 1.0.0
+Create a distributable VSIX package:
 
-Initial release of ...
+```powershell
+npm install
+npm run package
+npx --yes @vscode/vsce package
+```
 
-### 1.0.1
+The generated `.vsix` file can be installed from VS Code with **Extensions: Install from VSIX...**, or with:
 
-Fixed issue #.
+```powershell
+code --install-extension .\vscode-extencion-0.0.1.vsix
+```
 
-### 1.1.0
+To publish to the Visual Studio Marketplace, replace the `publisher` value in `package.json` with the ID of your Marketplace publisher, create a publisher access token, then follow the current `vsce` publishing instructions. Do not publish with the placeholder `your-publisher-id`.
 
-Added features X, Y, and Z.
+The current package has no repository URL or license selected, so `vsce` reports warnings during packaging. Add the appropriate `repository` and license metadata before a public release.
+
+## Known limitations
+
+- The tree reflects the on-disk EDT layout. It does not interpret every metadata property embedded inside `.mdo` files or provide 1C:EDT editing/build functionality.
+- Unknown metadata category names are displayed as-is.
 
 ---
 
-## Following extension guidelines
+# 1C: EDT Project Explorer (Русский)
 
-Ensure that you've read through the extensions guidelines and follow the best practices for creating your extension.
+Просмотр структуры проектов 1С:Enterprise Development Tools (EDT) в дереве, похожем на дерево конфигурации в конфигураторе.
 
-* [Extension Guidelines](https://code.visualstudio.com/api/references/extension-guidelines)
+## Возможности
 
-## Working with Markdown
+- Находит EDT-проекты в открытых папках рабочей области и на глубине до четырёх каталогов. Проект определяется по файлу `.project` и каталогу `src`.
+- Показывает категории метаданных с русскими названиями (например, `Catalogs` отображается как **Справочники**, а `Documents` — как **Документы**).
+- Группирует объекты метаданных по файлам `.mdo` и показывает связанные формы, модули и другие файлы внутри объекта.
+- Открывает файл `.mdo` при выборе объекта. Отдельные файлы также можно открывать из дерева.
+- Обновляет дерево при изменении `.project` или `.mdo`. Для остальных файлов используйте кнопку обновления в заголовке представления.
 
-You can author your README using Visual Studio Code. Here are some useful editor keyboard shortcuts:
+## Требования
 
-* Split the editor (`Cmd+\` on macOS or `Ctrl+\` on Windows and Linux).
-* Toggle preview (`Shift+Cmd+V` on macOS or `Shift+Ctrl+V` on Windows and Linux).
-* Press `Ctrl+Space` (Windows, Linux, macOS) to see a list of Markdown snippets.
+- Visual Studio Code версии 1.146.0 или новее.
+- Node.js и npm для сборки, тестирования и упаковки расширения.
+- EDT-проект с файлом `.project` и каталогом `src`.
 
-## For more information
+## Использование
 
-* [Visual Studio Code's Markdown Support](http://code.visualstudio.com/docs/languages/markdown)
-* [Markdown Syntax Reference](https://help.github.com/articles/markdown-basics/)
+1. Откройте в VS Code папку EDT-проекта или родительскую папку, содержащую один или несколько EDT-проектов.
+2. Откройте представление **Проводник** и раскройте **1C: EDT**.
+3. Раскройте проект, категорию метаданных и объект. При выборе объекта откроется его файл `.mdo`; внутри объекта можно просматривать формы, модули BSL и другие ресурсы.
+4. После добавления или удаления файлов, отличных от `.mdo`, нажмите кнопку обновления в заголовке дерева.
 
-**Enjoy!**
+Расширение читает структуру каталогов EDT и не изменяет файлы проекта. Установка 1С:EDT не требуется.
+
+## Разработка и отладка
+
+1. Выполните `npm install` в каталоге расширения.
+2. Нажмите **F5** в этом рабочем пространстве, чтобы запустить отдельное окно Extension Development Host.
+3. В новом окне VS Code откройте EDT-проект или папку, содержащую проекты. В Проводнике должно появиться представление **1C: EDT**.
+4. Установите точки останова в `src/edtTreeProvider.ts` или `src/extension.ts`. В исходном окне VS Code используйте команды **Run and Debug**, чтобы приостанавливать выполнение и проверять состояние расширения.
+5. Для сборки и проверки линтером без запуска отладчика выполните `npm run compile`. Для запуска тестов расширения выполните `npm test`.
+
+Вывод extension host и ошибки доступны в **Debug Console** исходного окна VS Code.
+
+### Если вместо отладки запускается Tester 1C
+
+Расширение **Tester 1C** назначает `F5` своей команде `extension.run`, когда фокус находится в редакторе. Чтобы отладить это расширение, выберите **Run Extension** в разделе **Run and Debug** и нажмите зелёную кнопку запуска либо выполните команду **Debug: Start Debugging** через палитру команд (`Ctrl+Shift+P`). Чтобы оставить запуск на F5, откройте **Keyboard Shortcuts** (`Ctrl+K`, затем `Ctrl+S`), найдите `extension.run` или `@ext:reshitko.tester` и удалите или измените привязку F5 у Tester 1C.
+
+## Сборка и установка
+
+Создайте распространяемый пакет VSIX:
+
+```powershell
+npm install
+npm run package
+npx --yes @vscode/vsce package
+```
+
+Созданный файл `.vsix` можно установить через команду VS Code **Extensions: Install from VSIX...** или командой:
+
+```powershell
+code --install-extension .\vscode-extencion-0.0.1.vsix
+```
+
+Для публикации в Visual Studio Marketplace замените значение `publisher` в `package.json` на ID вашего издателя Marketplace, создайте токен доступа и следуйте актуальной инструкции `vsce` по публикации. Не публикуйте расширение с placeholder-значением `your-publisher-id`.
+
+В текущей конфигурации не выбраны URL репозитория и лицензия, поэтому `vsce` выводит предупреждения при упаковке. Перед публикацией добавьте подходящие сведения о `repository` и лицензии.
+
+## Ограничения
+
+- Дерево отражает структуру EDT на диске. Расширение не интерпретирует все свойства метаданных, встроенные в `.mdo`, и не заменяет возможности редактирования и сборки 1С:EDT.
+- Неизвестные названия категорий метаданных отображаются без перевода.

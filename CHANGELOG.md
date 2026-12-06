@@ -1,9 +1,9 @@
 # Change Log
 
-All notable changes to the "vscode-extencion" extension will be documented in this file.
+All notable changes to the "1C: EDT Project Explorer" extension are documented here.
 
-Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how to structure this file.
+## [0.1.0]
 
-## [Unreleased]
-
-- Initial release
+- Added a Configuration-like tree for 1C:EDT projects, with Russian metadata category labels.
+- Added metadata/resource file navigation, project discovery, and tree refresh support.
+- Added Russian and English usage, debugging, and packaging instructions.
