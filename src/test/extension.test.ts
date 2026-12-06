@@ -34,6 +34,39 @@ suite('1C: EDT Project Explorer', () => {
 		assert.strictEqual(getCategoryLabel('CustomMetadata'), 'CustomMetadata');
 	});
 
+	test('hides .lstr files from the tree', () => {
+		const temporaryRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'edt-hidden-files-'));
+		const categoryPath = path.join(temporaryRoot, 'Catalogs');
+		const objectPath = path.join(categoryPath, 'Products');
+		const generatedPath = path.join(objectPath, 'Generated');
+		fs.mkdirSync(generatedPath, { recursive: true });
+		fs.writeFileSync(path.join(objectPath, 'visible.txt'), '');
+		fs.writeFileSync(path.join(objectPath, 'hidden.lstr'), '');
+		fs.writeFileSync(path.join(generatedPath, 'hidden.LSTR'), '');
+
+		const provider = new EdtTreeProvider(temporaryRoot);
+		try {
+			const categoryNode = {
+				kind: 'category' as const,
+				label: 'Справочники',
+				path: categoryPath,
+				metadataType: 'Catalogs',
+			};
+			const objectNode = provider.getChildren(categoryNode)[0];
+			assert.ok(objectNode);
+
+			const children = provider.getChildren(objectNode);
+			assert.deepStrictEqual(children.map(node => node.label), ['Generated', 'visible.txt']);
+			assert.strictEqual(
+				provider.getTreeItem(children[0]).collapsibleState,
+				vscode.TreeItemCollapsibleState.None,
+			);
+		} finally {
+			provider.dispose();
+			fs.rmSync(temporaryRoot, { recursive: true, force: true });
+		}
+	});
+
 	test('uses metadata icons for categories, objects, and their nested folders', () => {
 		const assetsPath = path.resolve(__dirname, '..', '..', 'assets');
 		const temporaryRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'edt-icons-'));

@@ -305,6 +305,10 @@ function sortEntries(left: fs.Dirent, right: fs.Dirent): number {
 	return left.name.localeCompare(right.name, 'ru', { sensitivity: 'base' });
 }
 
+function isHiddenTreeFile(name: string): boolean {
+	return path.extname(name).toLowerCase() === '.lstr';
+}
+
 function metadataName(metadataPath: string): string {
 	const contents = fs.readFileSync(metadataPath, 'utf8');
 	const name = /<name>\s*([^<]+?)\s*<\/name>/i.exec(contents)?.[1];
@@ -618,7 +622,7 @@ export class EdtTreeProvider implements vscode.TreeDataProvider<EdtTreeNode> {
 		const nodes: EdtTreeNode[] = [];
 
 		for (const entry of fs.readdirSync(directoryPath, { withFileTypes: true })
-			.filter(entry => entry.isDirectory() || entry.isFile())
+			.filter(entry => entry.isDirectory() || (entry.isFile() && !isHiddenTreeFile(entry.name)))
 			.sort(sortEntries)) {
 			const entryPath = path.join(directoryPath, entry.name);
 			if (entryPath === metadataFile) {
@@ -680,7 +684,8 @@ export class EdtTreeProvider implements vscode.TreeDataProvider<EdtTreeNode> {
 				return (node.metadataItems?.length ?? 0) > 0;
 			case 'directory':
 				return node.isDirectory === true &&
-					fs.readdirSync(node.path, { withFileTypes: true }).some(entry => entry.isDirectory() || entry.isFile());
+					fs.readdirSync(node.path, { withFileTypes: true })
+						.some(entry => entry.isDirectory() || (entry.isFile() && !isHiddenTreeFile(entry.name)));
 			case 'file':
 				return false;
 		}
