@@ -89,6 +89,62 @@ suite('1C: EDT Project Explorer', () => {
 		}
 	});
 
+	test('shows metadata attributes, tabular sections, dimensions, and resources', () => {
+		const assetsPath = path.resolve(__dirname, '..', '..', 'assets');
+		const temporaryRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'edt-metadata-properties-'));
+		const categoryPath = path.join(temporaryRoot, 'Catalogs');
+		const objectPath = path.join(categoryPath, 'Products');
+		fs.mkdirSync(objectPath, { recursive: true });
+		fs.writeFileSync(path.join(objectPath, 'Products.mdo'), [
+			'<metadata>',
+			'<name>Products</name>',
+			'<attributes uuid="attribute-1"><name>Article property</name></attributes>',
+			'<tabularSections uuid="table-1"><name>Offers</name><attributes uuid="field-1"><name>Offer name</name></attributes></tabularSections>',
+			'<dimensions uuid="dimension-1"><name>Company dimension</name></dimensions>',
+			'<resources uuid="resource-1"><name>Quantity resource</name></resources>',
+			'</metadata>',
+		].join('\n'));
+
+		const provider = new EdtTreeProvider(assetsPath);
+		try {
+			const categoryNode = {
+				kind: 'category' as const,
+				label: 'Справочники',
+				path: categoryPath,
+				metadataType: 'Catalogs',
+			};
+			const objectNode = provider.getChildren(categoryNode)[0];
+			assert.ok(objectNode);
+
+			const collectionNodes = provider.getChildren(objectNode);
+			assert.deepStrictEqual(collectionNodes.map(node => node.label), [
+				'Реквизиты',
+				'Табличные части',
+				'Измерения',
+				'Ресурсы',
+			]);
+
+			for (const [collectionLabel, expectedName] of [
+				['Реквизиты', 'Article property'],
+				['Табличные части', 'Offers'],
+				['Измерения', 'Company dimension'],
+				['Ресурсы', 'Quantity resource'],
+			]) {
+				const collection = collectionNodes.find(node => node.label === collectionLabel);
+				assert.ok(collection);
+				const propertyNode = provider.getChildren(collection)[0];
+				assert.ok(propertyNode);
+				assert.strictEqual(propertyNode.label, expectedName);
+				const item = provider.getTreeItem(propertyNode);
+				assert.strictEqual(item.contextValue, 'edtMetadataProperty');
+				assert.strictEqual(item.command?.command, 'vscode.open');
+			}
+		} finally {
+			provider.dispose();
+			fs.rmSync(temporaryRoot, { recursive: true, force: true });
+		}
+	});
+
 	test('groups selected metadata categories in the requested order', () => {
 		const assetsPath = path.resolve(__dirname, '..', '..', 'assets');
 		const temporaryRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'edt-groups-'));

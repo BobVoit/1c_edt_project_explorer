@@ -185,6 +185,20 @@ const metadataIconFiles: Record<string, string> = {
 	XDTOPackages: 'МетаданныеПакетыXDTO.svg',
 };
 
+const metadataCollectionLabels: Record<string, string> = {
+	Attributes: 'Реквизиты',
+	TabularSections: 'Табличные части',
+	Dimensions: 'Измерения',
+	Resources: 'Ресурсы',
+};
+const metadataCollectionTags: Record<string, string> = {
+	Attributes: 'attributes',
+	TabularSections: 'tabularSections',
+	Dimensions: 'dimensions',
+	Resources: 'resources',
+};
+const metadataCollectionTypes = Object.keys(metadataCollectionLabels);
+
 const ignoredDirectoryNames = new Set([
 	'.git',
 	'.vscode',
@@ -197,7 +211,7 @@ export interface EdtProject {
 	readonly name: string;
 }
 
-type NodeKind = 'project' | 'group' | 'category' | 'object' | 'directory' | 'file';
+type NodeKind = 'project' | 'group' | 'category' | 'object' | 'metadataCollection' | 'metadataProperty' | 'directory' | 'file';
 
 interface EdtTreeNode {
 	readonly kind: NodeKind;
@@ -207,6 +221,7 @@ interface EdtTreeNode {
 	readonly isDirectory?: boolean;
 	readonly metadataFile?: string;
 	readonly metadataType?: string;
+	readonly metadataItems?: readonly string[];
 	readonly tooltip?: string;
 }
 
@@ -291,6 +306,31 @@ function metadataName(metadataPath: string): string {
 	return name ? decodeXmlEntities(name) : path.basename(metadataPath, path.extname(metadataPath));
 }
 
+function findMetadataFile(directoryPath: string): string | undefined {
+	const entry = fs.readdirSync(directoryPath, { withFileTypes: true })
+		.find(child => child.isFile() && path.extname(child.name).toLowerCase() === '.mdo');
+	return entry ? path.join(directoryPath, entry.name) : undefined;
+}
+
+function readMetadataCollectionNames(metadataFile: string, metadataType: string): string[] {
+	const tag = metadataCollectionTags[metadataType];
+	if (!tag) {
+		return [];
+	}
+
+	const contents = fs.readFileSync(metadataFile, 'utf8');
+	const collectionPattern = new RegExp(`<${tag}\\b[^>]*>([\\s\\S]*?)<\\/${tag}\\s*>`, 'gi');
+	const names: string[] = [];
+	let collection: RegExpExecArray | null;
+	while ((collection = collectionPattern.exec(contents)) !== null) {
+		const name = /<name\b[^>]*>([\s\S]*?)<\/name\s*>/i.exec(collection[1])?.[1]?.trim();
+		if (name) {
+			names.push(decodeXmlEntities(name));
+		}
+	}
+	return names;
+}
+
 export class EdtTreeProvider implements vscode.TreeDataProvider<EdtTreeNode> {
 	private readonly changeEmitter = new vscode.EventEmitter<EdtTreeNode | undefined>();
 	readonly onDidChangeTreeData = this.changeEmitter.event;
@@ -334,6 +374,19 @@ export class EdtTreeProvider implements vscode.TreeDataProvider<EdtTreeNode> {
 					};
 				}
 				break;
+			case 'metadataCollection':
+				item.iconPath = this.metadataIcon(node.metadataType) ?? new vscode.ThemeIcon('symbol-namespace');
+				break;
+			case 'metadataProperty':
+				item.iconPath = this.metadataIcon(node.metadataType) ?? new vscode.ThemeIcon('symbol-field');
+				if (node.metadataFile) {
+					item.command = {
+						command: 'vscode.open',
+						title: 'Open metadata',
+						arguments: [vscode.Uri.file(node.metadataFile)],
+					};
+				}
+				break;
 			case 'directory':
 				item.iconPath = this.metadataIcon(node.metadataType) ?? new vscode.ThemeIcon('folder');
 				break;
@@ -369,11 +422,49 @@ export class EdtTreeProvider implements vscode.TreeDataProvider<EdtTreeNode> {
 			case 'category':
 				return this.getObjectNodes(node);
 			case 'object':
+				return this.getObjectChildren(node);
+			case 'metadataCollection':
+				return (node.metadataItems ?? []).map(name => ({
+					kind: 'metadataProperty',
+					label: name,
+					path: `${node.path}#${name}`,
+					metadataFile: node.metadataFile,
+					metadataType: node.metadataType,
+				}));
 			case 'directory':
 				return node.isDirectory ? this.getFileNodes(node.path) : [];
+			case 'metadataProperty':
 			case 'file':
 				return [];
 		}
+	}
+
+	private getObjectChildren(object: EdtTreeNode): EdtTreeNode[] {
+		const collections = object.metadataFile
+			? this.getMetadataCollectionNodes(object.metadataFile)
+			: [];
+		const representedTypes = new Set(collections.map(collection => collection.metadataType));
+		const files = object.isDirectory ? this.getFileNodes(object.path, object.metadataFile) : [];
+		return [
+			...collections,
+			...files.filter(node => !(node.kind === 'directory' && representedTypes.has(path.basename(node.path)))),
+		];
+	}
+
+	private getMetadataCollectionNodes(metadataFile: string): EdtTreeNode[] {
+		return metadataCollectionTypes.flatMap(metadataType => {
+			const metadataItems = readMetadataCollectionNames(metadataFile, metadataType);
+			return metadataItems.length > 0
+				? [{
+					kind: 'metadataCollection',
+					label: metadataCollectionLabels[metadataType],
+					path: `${metadataFile}#${metadataType}`,
+					metadataFile,
+					metadataType,
+					metadataItems,
+				}]
+				: [];
+		});
 	}
 
 	private getProjectNodes(): EdtTreeNode[] {
@@ -457,15 +548,14 @@ export class EdtTreeProvider implements vscode.TreeDataProvider<EdtTreeNode> {
 		for (const entry of entries) {
 			const entryPath = path.join(category.path, entry.name);
 			if (entry.isDirectory()) {
-				const metadata = fs.readdirSync(entryPath, { withFileTypes: true })
-					.find(child => child.isFile() && path.extname(child.name).toLowerCase() === '.mdo');
+				const metadataFile = findMetadataFile(entryPath);
 				nodes.push({
 					kind: 'object',
 					label: entry.name,
 					path: entryPath,
 					projectPath: category.projectPath,
 					isDirectory: true,
-					metadataFile: metadata ? path.join(entryPath, metadata.name) : undefined,
+					metadataFile,
 					metadataType: category.metadataType,
 				});
 			} else if (entry.isFile() && path.extname(entry.name).toLowerCase() === '.mdo') {
@@ -483,23 +573,56 @@ export class EdtTreeProvider implements vscode.TreeDataProvider<EdtTreeNode> {
 		return nodes;
 	}
 
-	private getFileNodes(directoryPath: string): EdtTreeNode[] {
+	private getFileNodes(directoryPath: string, metadataFile?: string): EdtTreeNode[] {
 		const isFormsDirectory = path.basename(directoryPath) === 'Forms';
-		return fs.readdirSync(directoryPath, { withFileTypes: true })
+		const metadataCollectionType = metadataCollectionTypes.includes(path.basename(directoryPath))
+			? path.basename(directoryPath)
+			: undefined;
+		const nodes: EdtTreeNode[] = [];
+
+		for (const entry of fs.readdirSync(directoryPath, { withFileTypes: true })
 			.filter(entry => entry.isDirectory() || entry.isFile())
-			.sort(sortEntries)
-			.map(entry => {
-				const entryPath = path.join(directoryPath, entry.name);
-				return {
-					kind: entry.isDirectory() ? 'directory' : 'file',
-					label: entry.name,
+			.sort(sortEntries)) {
+			const entryPath = path.join(directoryPath, entry.name);
+			if (entryPath === metadataFile) {
+				continue;
+			}
+			if (metadataCollectionType && entry.isFile() && path.extname(entry.name).toLowerCase() === '.mdo') {
+				nodes.push({
+					kind: 'object',
+					label: metadataName(entryPath),
 					path: entryPath,
-					isDirectory: entry.isDirectory(),
-					metadataType: entry.isDirectory()
-						? isFormsDirectory ? 'Forms' : entry.name
-						: undefined,
-				};
+					metadataFile: entryPath,
+					metadataType: metadataCollectionType,
+				});
+				continue;
+			}
+			if (metadataCollectionType && entry.isDirectory()) {
+				const childMetadataFile = findMetadataFile(entryPath);
+				if (childMetadataFile) {
+					nodes.push({
+						kind: 'object',
+						label: metadataName(childMetadataFile),
+						path: entryPath,
+						isDirectory: true,
+						metadataFile: childMetadataFile,
+						metadataType: metadataCollectionType,
+					});
+					continue;
+				}
+			}
+			nodes.push({
+				kind: entry.isDirectory() ? 'directory' : 'file',
+				label: metadataCollectionLabels[entry.name] ?? entry.name,
+				path: entryPath,
+				isDirectory: entry.isDirectory(),
+				metadataType: entry.isDirectory()
+					? isFormsDirectory ? 'Forms' : entry.name
+					: undefined,
 			});
+		}
+
+		return nodes;
 	}
 
 	private hasChildren(node: EdtTreeNode): boolean {
@@ -513,7 +636,14 @@ export class EdtTreeProvider implements vscode.TreeDataProvider<EdtTreeNode> {
 				return fs.readdirSync(node.path, { withFileTypes: true })
 					.some(entry => entry.isDirectory() || (entry.isFile() && path.extname(entry.name).toLowerCase() === '.mdo'));
 			case 'object':
+				return this.getObjectChildren(node).length > 0;
+			case 'metadataCollection':
+				return (node.metadataItems?.length ?? 0) > 0;
+			case 'metadataProperty':
 			case 'directory':
+				if (node.kind === 'metadataProperty') {
+					return false;
+				}
 				return node.isDirectory === true &&
 					fs.readdirSync(node.path, { withFileTypes: true }).some(entry => entry.isDirectory() || entry.isFile());
 			case 'file':
