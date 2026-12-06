@@ -30,6 +30,7 @@ suite('1C: EDT Project Explorer', () => {
 
 	test('translates known metadata categories and preserves unknown category names', () => {
 		assert.strictEqual(getCategoryLabel('Catalogs'), 'Справочники');
+		assert.strictEqual(getCategoryLabel('Help'), 'Справочная информация');
 		assert.strictEqual(getCategoryLabel('CustomMetadata'), 'CustomMetadata');
 	});
 
@@ -38,7 +39,9 @@ suite('1C: EDT Project Explorer', () => {
 		const temporaryRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'edt-icons-'));
 		const categoryPath = path.join(temporaryRoot, 'Catalogs');
 		const objectPath = path.join(categoryPath, 'Products');
-		fs.mkdirSync(path.join(objectPath, 'Forms'), { recursive: true });
+		const formsPath = path.join(objectPath, 'Forms');
+		const formPath = path.join(formsPath, 'ProductForm');
+		fs.mkdirSync(formPath, { recursive: true });
 
 		const provider = new EdtTreeProvider(assetsPath);
 		try {
@@ -52,6 +55,17 @@ suite('1C: EDT Project Explorer', () => {
 			assert.ok(categoryIcon instanceof vscode.Uri);
 			assert.strictEqual(categoryIcon.fsPath, path.join(assetsPath, 'МетаданныеСправочники.svg'));
 
+			const helpCategoryPath = path.join(temporaryRoot, 'Help');
+			fs.mkdirSync(helpCategoryPath);
+			const helpCategoryIcon = provider.getTreeItem({
+				kind: 'category',
+				label: 'Справочная информация',
+				path: helpCategoryPath,
+				metadataType: 'Help',
+			}).iconPath;
+			assert.ok(helpCategoryIcon instanceof vscode.Uri);
+			assert.strictEqual(helpCategoryIcon.fsPath, path.join(assetsPath, 'СправочнаяИнформация.svg'));
+
 			const objectNode = provider.getChildren(categoryNode)[0];
 			assert.ok(objectNode);
 			const objectIcon = provider.getTreeItem(objectNode).iconPath;
@@ -63,6 +77,12 @@ suite('1C: EDT Project Explorer', () => {
 			const folderIcon = provider.getTreeItem(formFolder).iconPath;
 			assert.ok(folderIcon instanceof vscode.Uri);
 			assert.strictEqual(folderIcon.fsPath, path.join(assetsPath, 'МетаданныеФормы.svg'));
+
+			const formNode = provider.getChildren(formFolder)[0];
+			assert.ok(formNode);
+			const formIcon = provider.getTreeItem(formNode).iconPath;
+			assert.ok(formIcon instanceof vscode.Uri);
+			assert.strictEqual(formIcon.fsPath, path.join(assetsPath, 'МетаданныеФормы.svg'));
 		} finally {
 			provider.dispose();
 			fs.rmSync(temporaryRoot, { recursive: true, force: true });

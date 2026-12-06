@@ -32,6 +32,7 @@ const categoryLabels: Record<string, string> = {
 	FilterCriteria: 'Критерии отбора',
 	FunctionalOptions: 'Функциональные опции',
 	FunctionalOptionsParameters: 'Параметры функциональных опций',
+	Help: 'Справочная информация',
 	HTTPServices: 'HTTP-сервисы',
 	InformationRegisters: 'Регистры сведений',
 	IntegrationServices: 'Сервисы интеграции',
@@ -150,6 +151,7 @@ const metadataIconFiles: Record<string, string> = {
 	Forms: 'МетаданныеФормы.svg',
 	FunctionalOptions: 'МетаданныеФункциональныеОпции.svg',
 	FunctionalOptionsParameters: 'МетаданныеПараметрыФункциональныхОпций.svg',
+	Help: 'СправочнаяИнформация.svg',
 	Graphs: 'МетаданныеГрафы.svg',
 	HTTPServices: 'МетаданныеHTTPСервисы.svg',
 	HTTPServiceURLTemplates: 'МетаданныеHTTPСервисыШаблоныURL.svg',
@@ -482,6 +484,7 @@ export class EdtTreeProvider implements vscode.TreeDataProvider<EdtTreeNode> {
 	}
 
 	private getFileNodes(directoryPath: string): EdtTreeNode[] {
+		const isFormsDirectory = path.basename(directoryPath) === 'Forms';
 		return fs.readdirSync(directoryPath, { withFileTypes: true })
 			.filter(entry => entry.isDirectory() || entry.isFile())
 			.sort(sortEntries)
@@ -492,7 +495,9 @@ export class EdtTreeProvider implements vscode.TreeDataProvider<EdtTreeNode> {
 					label: entry.name,
 					path: entryPath,
 					isDirectory: entry.isDirectory(),
-					metadataType: entry.isDirectory() ? entry.name : undefined,
+					metadataType: entry.isDirectory()
+						? isFormsDirectory ? 'Forms' : entry.name
+						: undefined,
 				};
 			});
 	}
