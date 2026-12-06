@@ -71,7 +71,7 @@ npx --yes @vscode/vsce package
 Созданный файл `.vsix` можно установить через команду VS Code **Extensions: Install from VSIX...** или командой:
 
 ```powershell
-code --install-extension .\vscode-extencion-0.0.1.vsix
+code --install-extension .\vscode-extencion-1.0.0.vsix
 ```
 
 Для публикации в Visual Studio Marketplace замените значение `publisher` в `package.json` на ID вашего издателя Marketplace, создайте токен доступа и следуйте актуальной инструкции `vsce` по публикации. Не публикуйте расширение с placeholder-значением `your-publisher-id`.
