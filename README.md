@@ -76,7 +76,9 @@ code --install-extension .\vscode-extencion-1.0.0.vsix
 
 To publish to the Visual Studio Marketplace, replace the `publisher` value in `package.json` with the ID of your Marketplace publisher, create a publisher access token, then follow the current `vsce` publishing instructions. Do not publish with the placeholder `your-publisher-id`.
 
-The current package has no repository URL or license selected, so `vsce` reports warnings during packaging. Add the appropriate `repository` and license metadata before a public release.
+## 📄 License
+
+This project is licensed under the MIT License. See [LICENSE](LICENSE) for details.
 
 ## ⚠️ Known limitations
 
