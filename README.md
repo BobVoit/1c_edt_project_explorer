@@ -8,7 +8,7 @@ Browse 1C:Enterprise Development Tools (EDT) projects in a Configuration-like tr
 
 - 🔎 Finds EDT projects in open workspace folders and up to four directory levels below them. A project must contain a `.project` file and a `src` directory; its display name is read from `.project`.
 - 🗂️ Builds the tree from metadata-category folders in `src`, using Russian labels for known categories (for example, `Catalogs` as **Справочники** and `Documents` as **Документы**). Shared categories are grouped under **Общие**.
-- 🧩 Lists metadata objects found as folders or `.mdo` files inside each category. For an object with an `.mdo` file, the tree can show its named **Attributes**, **Tabular sections**, **Dimensions**, and **Resources** when present; tabular sections can be expanded to see their attributes.
+- 🧩 Lists metadata objects found as folders or `.mdo` files inside each category. For an object with an `.mdo` file, the tree can show its named **Attributes**, **Tabular sections**, **Dimensions**, **Resources**, and **Enumeration values** when present; tabular sections can be expanded to see their attributes.
 - 📁 Shows the files and folders inside metadata objects, including forms, BSL modules, templates, and other project resources when present.
 - 📄 Opens an object's `.mdo` file when its tree item is selected. Select a listed file to open it directly.
 - 🔄 Refreshes automatically when a project descriptor or `.mdo` file changes. Use the refresh button in the view title for other filesystem changes.

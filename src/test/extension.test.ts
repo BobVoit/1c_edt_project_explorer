@@ -232,6 +232,63 @@ suite('1C: EDT Project Explorer', () => {
 		}
 	});
 
+	test('shows enumeration values from directory and standalone metadata files', () => {
+		const assetsPath = path.resolve(__dirname, '..', '..', 'assets');
+		const temporaryRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'edt-enum-values-'));
+		const categoryPath = path.join(temporaryRoot, 'Enums');
+		const objectPath = path.join(categoryPath, 'Statuses');
+		const metadataFile = path.join(objectPath, 'Statuses.mdo');
+		fs.mkdirSync(objectPath, { recursive: true });
+		fs.writeFileSync(metadataFile, [
+			'<mdclass:Enum>',
+			'<name>Statuses</name>',
+			'<enumValues uuid="first"><name>Second</name><synonym><value>Other name</value></synonym></enumValues>',
+			'<enumValues uuid="second"><name>First &amp; More</name></enumValues>',
+			'</mdclass:Enum>',
+		].join('\n'));
+		fs.writeFileSync(path.join(categoryPath, 'Empty.mdo'), '<mdclass:Enum><name>Empty</name></mdclass:Enum>');
+		fs.writeFileSync(path.join(categoryPath, 'Standalone.mdo'), '<mdclass:Enum><name>Standalone</name><enumValues><name>Value</name></enumValues></mdclass:Enum>');
+
+		const provider = new EdtTreeProvider(assetsPath);
+		try {
+			const objects = provider.getChildren({
+				kind: 'category',
+				label: 'Перечисления',
+				path: categoryPath,
+				metadataType: 'Enums',
+			});
+			const object = objects.find(node => node.label === 'Statuses');
+			const empty = objects.find(node => node.label === 'Empty');
+			const standalone = objects.find(node => node.label === 'Standalone');
+			assert.ok(object);
+			assert.ok(empty);
+			assert.ok(standalone);
+			assert.strictEqual(provider.getTreeItem(object).collapsibleState, vscode.TreeItemCollapsibleState.Collapsed);
+			assert.strictEqual(provider.getTreeItem(empty).collapsibleState, vscode.TreeItemCollapsibleState.None);
+			assert.deepStrictEqual(provider.getChildren(empty), []);
+			assert.deepStrictEqual(provider.getChildren(provider.getChildren(standalone)[0]).map(node => node.label), ['Value']);
+
+			const collections = provider.getChildren(object);
+			assert.deepStrictEqual(collections.map(node => node.label), ['Значения']);
+			const values = provider.getChildren(collections[0]);
+			assert.deepStrictEqual(values.map(node => node.label), ['Second', 'First & More']);
+			for (const value of values) {
+				const item = provider.getTreeItem(value);
+				assert.strictEqual(item.collapsibleState, vscode.TreeItemCollapsibleState.None);
+				assert.strictEqual(item.iconPath?.toString(), vscode.Uri.file(path.join(assetsPath, 'МетаданныеЗначениеПеречисления.svg')).toString());
+				assert.strictEqual(item.command?.command, 'vscode.open');
+				assert.strictEqual(item.command?.arguments?.[0].toString(), vscode.Uri.file(metadataFile).toString());
+			}
+
+			fs.writeFileSync(metadataFile, '<mdclass:Enum><name>Statuses</name><enumValues><name>Updated</name></enumValues></mdclass:Enum>');
+			provider.refresh();
+			assert.deepStrictEqual(provider.getChildren(provider.getChildren(object)[0]).map(node => node.label), ['Updated']);
+		} finally {
+			provider.dispose();
+			fs.rmSync(temporaryRoot, { recursive: true, force: true });
+		}
+	});
+
 	test('groups selected metadata categories in the requested order', () => {
 		const assetsPath = path.resolve(__dirname, '..', '..', 'assets');
 		const temporaryRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'edt-groups-'));
