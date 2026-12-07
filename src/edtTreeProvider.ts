@@ -112,6 +112,8 @@ function isHiddenTreeFile(name: string): boolean {
 	return path.extname(name).toLowerCase() === '.lstr';
 }
 
+const moduleFileNames = new Set(['module.bsl', 'managermodule.bsl', 'objectmodule.bsl']);
+
 function findMetadataFile(directoryPath: string): string | undefined {
 	const entry = readDirectory(directoryPath)
 		.find(child => child.isFile() && path.extname(child.name).toLowerCase() === '.mdo');
@@ -251,7 +253,9 @@ export class EdtTreeProvider implements vscode.TreeDataProvider<EdtTreeNode> {
 				item.iconPath = this.metadataIcon(node.metadataType) ?? new vscode.ThemeIcon('folder');
 				break;
 			case 'file':
-				item.iconPath = new vscode.ThemeIcon('file');
+				item.iconPath = moduleFileNames.has(path.basename(node.path).toLowerCase())
+					? vscode.Uri.file(path.join(this.assetsPath, 'РедактироватьМодуль.svg'))
+					: new vscode.ThemeIcon('file');
 				item.resourceUri = vscode.Uri.file(node.path);
 				item.command = {
 					command: 'vscode.open',
