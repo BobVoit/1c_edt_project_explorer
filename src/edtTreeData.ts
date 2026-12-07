@@ -186,12 +186,14 @@ export const metadataCollectionLabels: Record<string, string> = {
 	TabularSections: 'Табличные части',
 	Dimensions: 'Измерения',
 	Resources: 'Ресурсы',
+	EnumerationValue: 'Значения',
 };
 export const metadataCollectionTags: Record<string, string> = {
 	Attributes: 'attributes',
 	TabularSections: 'tabularSections',
 	Dimensions: 'dimensions',
 	Resources: 'resources',
+	EnumerationValue: 'enumValues',
 };
 export const metadataCollectionTypes = Object.keys(metadataCollectionLabels);
 
