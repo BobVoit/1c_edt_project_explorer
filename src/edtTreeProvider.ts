@@ -253,9 +253,13 @@ export class EdtTreeProvider implements vscode.TreeDataProvider<EdtTreeNode> {
 				item.iconPath = this.metadataIcon(node.metadataType) ?? new vscode.ThemeIcon('folder');
 				break;
 			case 'file':
-				item.iconPath = moduleFileNames.has(path.basename(node.path).toLowerCase())
-					? vscode.Uri.file(path.join(this.assetsPath, 'РедактироватьМодуль.svg'))
-					: new vscode.ThemeIcon('file');
+				if (path.extname(node.path).toLowerCase() === '.form') {
+					item.iconPath = vscode.Uri.file(path.join(this.assetsPath, 'Форма.svg'));
+				} else if (moduleFileNames.has(path.basename(node.path).toLowerCase())) {
+					item.iconPath = vscode.Uri.file(path.join(this.assetsPath, 'МетаданныеОбщиеМакеты.svg'));
+				} else {
+					item.iconPath = new vscode.ThemeIcon('file');
+				}
 				item.resourceUri = vscode.Uri.file(node.path);
 				item.command = {
 					command: 'vscode.open',

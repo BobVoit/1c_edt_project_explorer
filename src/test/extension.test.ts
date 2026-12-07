@@ -75,6 +75,7 @@ suite('1C: EDT Project Explorer', () => {
 		const formsPath = path.join(objectPath, 'Forms');
 		const formPath = path.join(formsPath, 'ProductForm');
 		fs.mkdirSync(formPath, { recursive: true });
+		fs.writeFileSync(path.join(formPath, 'ProductForm.form'), '');
 
 		const provider = new EdtTreeProvider(assetsPath);
 		try {
@@ -116,13 +117,19 @@ suite('1C: EDT Project Explorer', () => {
 			const formIcon = provider.getTreeItem(formNode).iconPath;
 			assert.ok(formIcon instanceof vscode.Uri);
 			assert.strictEqual(formIcon.fsPath, path.join(assetsPath, 'МетаданныеФормы.svg'));
+
+			const formFile = provider.getChildren(formNode)[0];
+			assert.ok(formFile);
+			const formFileIcon = provider.getTreeItem(formFile).iconPath;
+			assert.ok(formFileIcon instanceof vscode.Uri);
+			assert.strictEqual(formFileIcon.fsPath, path.join(assetsPath, 'Форма.svg'));
 		} finally {
 			provider.dispose();
 			fs.rmSync(temporaryRoot, { recursive: true, force: true });
 		}
 	});
 
-	test('uses the edit-module icon only for form, manager, and object modules', () => {
+	test('uses the shared-layout icon only for form, manager, and object modules', () => {
 		const assetsPath = path.resolve(__dirname, '..', '..', 'assets');
 		const temporaryRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'edt-module-icons-'));
 		for (const fileName of ['Module.bsl', 'ManagerModule.bsl', 'ObjectModule.bsl', 'ordinary.bsl']) {
@@ -143,7 +150,7 @@ suite('1C: EDT Project Explorer', () => {
 				assert.ok(moduleNode);
 				const icon = provider.getTreeItem(moduleNode).iconPath;
 				assert.ok(icon instanceof vscode.Uri);
-				assert.strictEqual(icon.fsPath, path.join(assetsPath, 'РедактироватьМодуль.svg'));
+				assert.strictEqual(icon.fsPath, path.join(assetsPath, 'МетаданныеОбщиеМакеты.svg'));
 			}
 
 			const ordinaryFile = children.find(node => node.label === 'ordinary.bsl');
