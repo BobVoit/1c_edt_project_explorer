@@ -3,7 +3,7 @@
   "displayName": "1C: EDT Project Explorer",
   "description": "Browse 1C:Enterprise Development Tools projects in a Configuration-like tree.",
   "publisher": "your-publisher-id",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "license": "MIT",
   "repository": {
     "type": "git",
