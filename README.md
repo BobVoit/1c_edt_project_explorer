@@ -60,7 +60,7 @@ The extension host's output and errors are available in the original window's **
 
 ## 🤖 Team workflow with AI
 
-Task context and handoffs between AI roles are stored in [`docs/tasks/`](docs/tasks/README.md), not in chat history. Create a task from the template, then use the project agents in `.opencode/agents/`: `analyst`, `developer`, and `tester`. Each role records its decisions, progress, and verification results in the task file.
+Task context and handoffs between AI roles are stored in [`docs/tasks/`](docs/tasks/README.md), not in chat history. Create a task folder from the template, then use the project agents in `.opencode/agents/`: `analyst`, `developer`, and `tester`. Each role records its decisions, progress, and verification results in its own file in that folder; the shared `README.md` holds the current status.
 
 ## 📦 Build and deployment
 
