@@ -87,7 +87,7 @@ suite('1C: EDT Project Explorer', () => {
 			};
 			const categoryIcon = provider.getTreeItem(categoryNode).iconPath;
 			assert.ok(categoryIcon instanceof vscode.Uri);
-			assert.strictEqual(categoryIcon.fsPath, path.join(assetsPath, 'МетаданныеСправочники.svg'));
+			assert.strictEqual(categoryIcon.fsPath, path.join(assetsPath, 'metadata-catalogs.svg'));
 
 			const helpCategoryPath = path.join(temporaryRoot, 'Help');
 			fs.mkdirSync(helpCategoryPath);
@@ -98,31 +98,31 @@ suite('1C: EDT Project Explorer', () => {
 				metadataType: 'Help',
 			}).iconPath;
 			assert.ok(helpCategoryIcon instanceof vscode.Uri);
-			assert.strictEqual(helpCategoryIcon.fsPath, path.join(assetsPath, 'СправочнаяИнформация.svg'));
+			assert.strictEqual(helpCategoryIcon.fsPath, path.join(assetsPath, 'metadata-help.svg'));
 
 			const objectNode = provider.getChildren(categoryNode)[0];
 			assert.ok(objectNode);
 			const objectIcon = provider.getTreeItem(objectNode).iconPath;
 			assert.ok(objectIcon instanceof vscode.Uri);
-			assert.strictEqual(objectIcon.fsPath, path.join(assetsPath, 'МетаданныеСправочники.svg'));
+			assert.strictEqual(objectIcon.fsPath, path.join(assetsPath, 'metadata-catalogs.svg'));
 
 			const formFolder = provider.getChildren(objectNode)[0];
 			assert.ok(formFolder);
 			const folderIcon = provider.getTreeItem(formFolder).iconPath;
 			assert.ok(folderIcon instanceof vscode.Uri);
-			assert.strictEqual(folderIcon.fsPath, path.join(assetsPath, 'МетаданныеФормы.svg'));
+			assert.strictEqual(folderIcon.fsPath, path.join(assetsPath, 'metadata-forms.svg'));
 
 			const formNode = provider.getChildren(formFolder)[0];
 			assert.ok(formNode);
 			const formIcon = provider.getTreeItem(formNode).iconPath;
 			assert.ok(formIcon instanceof vscode.Uri);
-			assert.strictEqual(formIcon.fsPath, path.join(assetsPath, 'МетаданныеФормы.svg'));
+			assert.strictEqual(formIcon.fsPath, path.join(assetsPath, 'metadata-forms.svg'));
 
 			const formFile = provider.getChildren(formNode)[0];
 			assert.ok(formFile);
 			const formFileIcon = provider.getTreeItem(formFile).iconPath;
 			assert.ok(formFileIcon instanceof vscode.Uri);
-			assert.strictEqual(formFileIcon.fsPath, path.join(assetsPath, 'Форма.svg'));
+			assert.strictEqual(formFileIcon.fsPath, path.join(assetsPath, 'form.svg'));
 		} finally {
 			provider.dispose();
 			fs.rmSync(temporaryRoot, { recursive: true, force: true });
@@ -150,7 +150,7 @@ suite('1C: EDT Project Explorer', () => {
 				assert.ok(moduleNode);
 				const icon = provider.getTreeItem(moduleNode).iconPath;
 				assert.ok(icon instanceof vscode.Uri);
-				assert.strictEqual(icon.fsPath, path.join(assetsPath, 'МетаданныеОбщиеМакеты.svg'));
+				assert.strictEqual(icon.fsPath, path.join(assetsPath, 'metadata-common-templates.svg'));
 			}
 
 			const ordinaryFile = children.find(node => node.label === 'ordinary.bsl');
@@ -222,7 +222,7 @@ suite('1C: EDT Project Explorer', () => {
 					assert.deepStrictEqual(tabularSectionAttributes.map(node => node.label), ['Offer name']);
 					assert.strictEqual(
 						provider.getTreeItem(tabularSectionAttributes[0]).iconPath?.toString(),
-						vscode.Uri.file(path.join(assetsPath, 'МетаданныеРеквизиты.svg')).toString(),
+						vscode.Uri.file(path.join(assetsPath, 'metadata-attributes.svg')).toString(),
 					);
 				}
 			}
@@ -275,7 +275,7 @@ suite('1C: EDT Project Explorer', () => {
 			for (const value of values) {
 				const item = provider.getTreeItem(value);
 				assert.strictEqual(item.collapsibleState, vscode.TreeItemCollapsibleState.None);
-				assert.strictEqual(item.iconPath?.toString(), vscode.Uri.file(path.join(assetsPath, 'МетаданныеЗначениеПеречисления.svg')).toString());
+				assert.strictEqual(item.iconPath?.toString(), vscode.Uri.file(path.join(assetsPath, 'metadata-enumeration-value.svg')).toString());
 				assert.strictEqual(item.command?.command, 'vscode.open');
 				assert.strictEqual(item.command?.arguments?.[0].toString(), vscode.Uri.file(metadataFile).toString());
 			}
@@ -344,7 +344,7 @@ suite('1C: EDT Project Explorer', () => {
 
 				const groupIcon = provider.getTreeItem(groupNode).iconPath;
 				assert.ok(groupIcon instanceof vscode.Uri);
-				assert.strictEqual(groupIcon.fsPath, path.join(assetsPath, 'МетаданныеОбщие.svg'));
+				assert.strictEqual(groupIcon.fsPath, path.join(assetsPath, 'metadata-common.svg'));
 
 				assert.deepStrictEqual(
 					provider.getChildren(groupNode).map(node => node.label),
