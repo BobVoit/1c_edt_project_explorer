@@ -2,7 +2,7 @@
   "name": "vscode-extencion",
   "displayName": "1C: EDT Project Explorer",
   "description": "Browse 1C:Enterprise Development Tools projects in a Configuration-like tree.",
-  "icon": "assets/Logo.png",
+  "icon": "assets/logo.png",
   "publisher": "your-publisher-id",
   "version": "1.1.0",
   "license": "MIT",
