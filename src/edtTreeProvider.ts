@@ -185,12 +185,30 @@ function parseMetadataInfo(metadataFile: string): MetadataInfo {
 export class EdtTreeProvider implements vscode.TreeDataProvider<EdtTreeNode> {
 	private readonly changeEmitter = new vscode.EventEmitter<EdtTreeNode | undefined>();
 	private readonly metadataInfoCache = new Map<string, MetadataInfo>();
+	private query = '';
+	private generation = 0;
+	private snapshot?: Promise<{ roots: EdtTreeNode[]; children: Map<EdtTreeNode, EdtTreeNode[]> }>;
+	private filteredChildren = new Map<EdtTreeNode, EdtTreeNode[]>();
 	readonly onDidChangeTreeData = this.changeEmitter.event;
 
-	constructor(private readonly assetsPath: string) {}
+	constructor(private readonly assetsPath: string, private readonly onSearchResult?: (query: string, count?: number) => void) {}
+
+	get filter(): string { return this.query; }
+
+	setFilter(value: string): void {
+		this.query = value.trim();
+		this.generation++;
+		this.filteredChildren.clear();
+		this.onSearchResult?.(this.query);
+		this.changeEmitter.fire(undefined);
+	}
 
 	refresh(): void {
 		this.metadataInfoCache.clear();
+		this.snapshot = undefined;
+		this.generation++;
+		this.filteredChildren.clear();
+		this.onSearchResult?.(this.query);
 		this.changeEmitter.fire(undefined);
 	}
 
@@ -208,7 +226,7 @@ export class EdtTreeProvider implements vscode.TreeDataProvider<EdtTreeNode> {
 	}
 
 	getTreeItem(node: EdtTreeNode): vscode.TreeItem {
-		const collapsibleState = this.hasChildren(node)
+		const collapsibleState = (this.query ? (this.filteredChildren.get(node)?.length ?? 0) > 0 : this.hasChildren(node))
 			? vscode.TreeItemCollapsibleState.Collapsed
 			: vscode.TreeItemCollapsibleState.None;
 		const item = new vscode.TreeItem(node.label, collapsibleState);
@@ -280,10 +298,17 @@ export class EdtTreeProvider implements vscode.TreeDataProvider<EdtTreeNode> {
 	getChildren(): Promise<EdtTreeNode[]>;
 	getChildren(node: EdtTreeNode): EdtTreeNode[];
 	getChildren(node?: EdtTreeNode): EdtTreeNode[] | Promise<EdtTreeNode[]> {
+		if (this.query) {
+			return node ? this.filteredChildren.get(node) ?? [] : this.getFilteredRoots();
+		}
 		if (!node) {
 			return this.getProjectNodes();
 		}
 
+		return this.getUnfilteredChildren(node);
+	}
+
+	private getUnfilteredChildren(node: EdtTreeNode): EdtTreeNode[] {
 		switch (node.kind) {
 			case 'project':
 				return this.getCategoryNodes(node);
@@ -315,6 +340,41 @@ export class EdtTreeProvider implements vscode.TreeDataProvider<EdtTreeNode> {
 			case 'file':
 				return [];
 		}
+	}
+
+	private async buildSnapshot(): Promise<{ roots: EdtTreeNode[]; children: Map<EdtTreeNode, EdtTreeNode[]> }> {
+		const roots = await this.getProjectNodes();
+		const children = new Map<EdtTreeNode, EdtTreeNode[]>();
+		const pending = [...roots];
+		for (let index = 0; index < pending.length; index++) {
+			const node = pending[index];
+			const descendants = this.getUnfilteredChildren(node);
+			children.set(node, descendants);
+			pending.push(...descendants);
+			if (index % 100 === 0) {
+				await new Promise<void>(resolve => setTimeout(resolve, 0));
+			}
+		}
+		return { roots, children };
+	}
+
+	private async getFilteredRoots(): Promise<EdtTreeNode[]> {
+		const generation = this.generation;
+		const query = this.query.toLowerCase();
+		const snapshot = await (this.snapshot ??= this.buildSnapshot());
+		if (generation !== this.generation) {
+			return this.getChildren();
+		}
+		const filtered = new Map<EdtTreeNode, EdtTreeNode[]>();
+		const matches = (node: EdtTreeNode): boolean => {
+			const children = (snapshot.children.get(node) ?? []).filter(matches);
+			filtered.set(node, children);
+			return node.label.toLowerCase().includes(query) || children.length > 0;
+		};
+		const roots = snapshot.roots.filter(matches);
+		this.filteredChildren = filtered;
+		this.onSearchResult?.(this.query, roots.length);
+		return roots;
 	}
 
 	private getObjectChildren(object: EdtTreeNode): EdtTreeNode[] {

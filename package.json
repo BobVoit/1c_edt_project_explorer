@@ -28,6 +28,16 @@
         "icon": "$(refresh)"
       },
       {
+        "command": "vscode-extencion.search",
+        "title": "1C: EDT: Search",
+        "icon": "$(search)"
+      },
+      {
+        "command": "vscode-extencion.clearSearch",
+        "title": "1C: EDT: Clear Search",
+        "icon": "$(close)"
+      },
+      {
         "command": "vscode-extencion.reveal",
         "title": "1C: EDT: Reveal in File Explorer",
         "icon": "$(go-to-file)"
@@ -44,11 +54,22 @@
     "viewsWelcome": [
       {
         "view": "edtExplorer",
-        "contents": "Open an 1C: EDT project or a folder containing projects. A project must contain a `.project` file and a `src` folder."
+        "contents": "Open an 1C: EDT project or a folder containing projects. A project must contain a `.project` file and a `src` folder.",
+        "when": "!edtExplorer.hasFilter"
       }
     ],
     "menus": {
       "view/title": [
+        {
+          "command": "vscode-extencion.search",
+          "when": "view == edtExplorer",
+          "group": "navigation"
+        },
+        {
+          "command": "vscode-extencion.clearSearch",
+          "when": "view == edtExplorer && edtExplorer.hasFilter",
+          "group": "navigation"
+        },
         {
           "command": "vscode-extencion.refresh",
           "when": "view == edtExplorer",

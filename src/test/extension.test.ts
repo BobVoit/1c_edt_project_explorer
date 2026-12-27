@@ -6,6 +6,42 @@ import * as vscode from 'vscode';
 import { discoverEdtProjects, EdtTreeProvider, getCategoryLabel } from '../edtTreeProvider';
 
 suite('1C: EDT Project Explorer', () => {
+	test('filters the full tree, retains paths and invalidates the snapshot', async () => {
+		const root = fs.mkdtempSync(path.join(os.tmpdir(), 'edt-search-'));
+		const project = path.join(root, 'project');
+		const object = path.join(project, 'src', 'Catalogs', 'ЗаказыПокупателей');
+		fs.mkdirSync(object, { recursive: true });
+		fs.writeFileSync(path.join(object, 'item.txt'), 'только содержимое');
+		const provider = new EdtTreeProvider(root);
+		Object.defineProperty(provider, 'getProjectNodes', {
+			value: async () => [{ kind: 'project', label: 'Проект', path: project }],
+		});
+		try {
+			provider.setFilter('  зАкАз  ');
+			const [projectNode] = await provider.getChildren();
+			const [category] = provider.getChildren(projectNode);
+			const [found] = provider.getChildren(category);
+			assert.strictEqual(found.label, 'ЗаказыПокупателей');
+			assert.strictEqual(provider.getTreeItem(found).collapsibleState, vscode.TreeItemCollapsibleState.None);
+			provider.setFilter('справочники');
+			const [p] = await provider.getChildren();
+			const [c] = provider.getChildren(p);
+			assert.deepStrictEqual(provider.getChildren(c), []);
+			provider.setFilter('только содержимое');
+			assert.deepStrictEqual(await provider.getChildren(), []);
+			fs.writeFileSync(path.join(object, 'новый.txt'), '');
+			provider.setFilter('новый');
+			assert.deepStrictEqual(await provider.getChildren(), []);
+			provider.refresh();
+			assert.strictEqual((await provider.getChildren()).length, 1);
+			provider.setFilter(' ');
+			assert.strictEqual((await provider.getChildren()).length, 1);
+		} finally {
+			provider.dispose();
+			fs.rmSync(root, { recursive: true, force: true });
+		}
+	});
+
 	test('discovers EDT projects in workspace folders and nested project directories', async () => {
 		const temporaryRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'edt-projects-'));
 		const nestedProject = path.join(temporaryRoot, 'repository', 'WMS5');
