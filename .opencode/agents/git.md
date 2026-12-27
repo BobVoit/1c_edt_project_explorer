@@ -1,6 +1,7 @@
 ---
 description: Git — выполняет изменяющие операции Git по разрешённому плану
 mode: subagent
+model: "openrouter/z-ai/glm-5.3-flash"
 permissions:
   - action: shell
     resource: "*"

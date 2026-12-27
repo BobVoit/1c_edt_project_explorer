@@ -1,6 +1,7 @@
 ---
 description: Оркестратор — проводит задачу через анализ, разработку и независимую проверку
 mode: primary
+model: "openai/gpt-6.1-terra#low"
 permissions:
   - action: subagent
     resource: "*"

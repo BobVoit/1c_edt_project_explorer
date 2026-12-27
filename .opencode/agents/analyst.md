@@ -1,6 +1,7 @@
 ---
 description: Анализирует задачу, уточняет требования и критерии приёмки без изменения исходного кода
 mode: all
+model: "openai/gpt-6.2-sol#high"
 permissions:
   - action: edit
     resource: "*"

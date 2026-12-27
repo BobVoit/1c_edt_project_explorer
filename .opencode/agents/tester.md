@@ -1,6 +1,7 @@
 ---
 description: Независимо проверяет критерии приёмки и записывает воспроизводимые результаты в задачу
 mode: all
+model: "openai/gpt-6.1-terra#medium"
 permissions:
   - action: edit
     resource: "*"
