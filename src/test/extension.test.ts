@@ -4,6 +4,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { discoverEdtProjects, EdtTreeProvider, getCategoryLabel } from '../edtTreeProvider';
+import type { EdtTreeNode } from '../edtTreeTypes';
 
 suite('1C: EDT Project Explorer', () => {
 	test('filters the full tree, retains paths and invalidates the snapshot', async () => {
@@ -21,12 +22,16 @@ suite('1C: EDT Project Explorer', () => {
 			const [projectNode] = await provider.getChildren();
 			const [category] = provider.getChildren(projectNode);
 			const [found] = provider.getChildren(category);
+			for (const branch of [projectNode, category]) {
+				assert.strictEqual(provider.getTreeItem(branch).collapsibleState, vscode.TreeItemCollapsibleState.Expanded);
+			}
 			assert.strictEqual(found.label, 'ЗаказыПокупателей');
 			assert.strictEqual(provider.getTreeItem(found).collapsibleState, vscode.TreeItemCollapsibleState.None);
 			provider.setFilter('справочники');
 			const [p] = await provider.getChildren();
 			const [c] = provider.getChildren(p);
 			assert.deepStrictEqual(provider.getChildren(c), []);
+			assert.strictEqual(provider.getTreeItem(c).collapsibleState, vscode.TreeItemCollapsibleState.None);
 			provider.setFilter('только содержимое');
 			assert.deepStrictEqual(await provider.getChildren(), []);
 			fs.writeFileSync(path.join(object, 'новый.txt'), '');
@@ -35,7 +40,87 @@ suite('1C: EDT Project Explorer', () => {
 			provider.refresh();
 			assert.strictEqual((await provider.getChildren()).length, 1);
 			provider.setFilter(' ');
-			assert.strictEqual((await provider.getChildren()).length, 1);
+			const [unfilteredRoot] = await provider.getChildren();
+			assert.strictEqual(provider.getTreeItem(unfilteredRoot).collapsibleState, vscode.TreeItemCollapsibleState.Collapsed);
+			assert.strictEqual(provider.getTreeItem(unfilteredRoot).id, `project:${project}`);
+		} finally {
+			provider.dispose();
+			fs.rmSync(root, { recursive: true, force: true });
+		}
+	});
+
+	test('expands all filtered paths at any depth and resets collapse state on each update', async () => {
+		const root = fs.mkdtempSync(path.join(os.tmpdir(), 'edt-expand-'));
+		const projects = ['Первый', 'Второй'].map(label => ({
+			kind: 'project' as const, label, path: path.join(root, label),
+		}));
+		const catalog = path.join(projects[0].path, 'src', 'Catalogs');
+		const modules = path.join(projects[1].path, 'src', 'CommonModules');
+		const nested = path.join(catalog, 'ЗаказыПокупателей', 'Layer1', 'Layer2');
+		const published: Array<[string, number]> = [];
+		const provider = new EdtTreeProvider(root, (query, count) => {
+			if (count !== undefined) {
+				published.push([query, count]);
+			}
+		});
+		Object.defineProperty(provider, 'getProjectNodes', { value: async () => projects });
+		const { Expanded, None, Collapsed } = vscode.TreeItemCollapsibleState;
+		try {
+			fs.mkdirSync(nested, { recursive: true });
+			fs.writeFileSync(path.join(nested, 'Заказ.txt'), '');
+			fs.mkdirSync(modules, { recursive: true });
+			fs.writeFileSync(path.join(modules, 'Return.mdo'), '<name>ВозвратЗаказов</name>');
+			fs.writeFileSync(path.join(modules, 'Other.mdo'), '<name>ДругойМодуль</name>');
+
+			type ItemState = [string, vscode.TreeItemCollapsibleState | undefined];
+			const inspect = (nodes: EdtTreeNode[]): ItemState[] =>
+				nodes.flatMap(node => {
+					const item = provider.getTreeItem(node);
+					return [[node.label, item.collapsibleState] as ItemState, ...inspect(provider.getChildren(node))];
+				});
+			const expected: ItemState[] = [
+				['Первый', Expanded], ['Справочники', Expanded], ['ЗаказыПокупателей', Expanded],
+				['Layer1', Expanded], ['Layer2', Expanded], ['Заказ.txt', None],
+				['Второй', Expanded], ['Общие', Expanded], ['Общие модули', Expanded], ['ВозвратЗаказов', None],
+			];
+			provider.setFilter('  зАкАз  ');
+			const initial = await provider.getChildren();
+			assert.deepStrictEqual(inspect(initial), expected);
+			const branchId = provider.getTreeItem(initial[0]).id;
+			assert.strictEqual(provider.getTreeItem((await provider.getChildren())[0]).id, branchId);
+			provider.setFilter('аказ');
+			assert.deepStrictEqual(inspect(await provider.getChildren()), expected);
+			assert.notStrictEqual(provider.getTreeItem(initial[0]).id, branchId);
+
+			fs.mkdirSync(path.join(projects[0].path, 'src', 'Roles', 'Заказчик'), { recursive: true });
+			const beforeRefresh = provider.getTreeItem(initial[0]).id;
+			provider.refresh();
+			const refreshed = await provider.getChildren();
+			assert.notStrictEqual(provider.getTreeItem(refreshed[0]).id, beforeRefresh);
+			const [group] = provider.getChildren(refreshed[0]).filter(node => node.kind === 'group');
+			assert.deepStrictEqual(inspect([group]), [['Общие', Expanded], ['Роли', Expanded], ['Заказчик', None]]);
+
+			provider.setFilter('ОтсутствующееИмя');
+			assert.deepStrictEqual(await provider.getChildren(), []);
+			assert.deepStrictEqual(published.at(-1), ['ОтсутствующееИмя', 0]);
+
+			provider.setFilter('Заказ.txt');
+			provider.refresh(); // Start a fresh snapshot; supersede it before traversal completes.
+			const stale = provider.getChildren();
+			provider.setFilter('ВозвратЗаказов');
+			const superseded = provider.getChildren();
+			provider.setFilter('');
+			published.length = 0;
+			for (const roots of await Promise.all([stale, superseded])) {
+				assert.deepStrictEqual(roots, projects);
+				assert.ok(roots.every(node => provider.getTreeItem(node).collapsibleState === Collapsed));
+			}
+			assert.deepStrictEqual(published, []);
+
+			const unfiltered = provider.getChildren();
+			provider.setFilter('ВозвратЗаказов');
+			assert.deepStrictEqual(inspect(await unfiltered), expected.slice(-4));
+			assert.deepStrictEqual(published, [['ВозвратЗаказов', 1]]);
 		} finally {
 			provider.dispose();
 			fs.rmSync(root, { recursive: true, force: true });

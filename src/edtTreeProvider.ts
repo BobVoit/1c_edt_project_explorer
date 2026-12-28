@@ -226,11 +226,15 @@ export class EdtTreeProvider implements vscode.TreeDataProvider<EdtTreeNode> {
 	}
 
 	getTreeItem(node: EdtTreeNode): vscode.TreeItem {
-		const collapsibleState = (this.query ? (this.filteredChildren.get(node)?.length ?? 0) > 0 : this.hasChildren(node))
-			? vscode.TreeItemCollapsibleState.Collapsed
-			: vscode.TreeItemCollapsibleState.None;
+		const { None, Collapsed, Expanded } = vscode.TreeItemCollapsibleState;
+		const collapsibleState = this.query
+			? (this.filteredChildren.get(node)?.length ? Expanded : None)
+			: (this.hasChildren(node) ? Collapsed : None);
 		const item = new vscode.TreeItem(node.label, collapsibleState);
-		item.id = `${node.kind}:${node.path}`;
+		// VS Code remembers manual collapse by ID. Give search branches a new
+		// identity on each update so their Expanded default applies again.
+		const id = `${node.kind}:${node.path}`;
+		item.id = collapsibleState === Expanded ? `search:${this.generation}:${id}` : id;
 		item.contextValue = `edt${node.kind[0].toUpperCase()}${node.kind.slice(1)}`;
 		item.tooltip = node.tooltip ?? node.path;
 
@@ -302,10 +306,16 @@ export class EdtTreeProvider implements vscode.TreeDataProvider<EdtTreeNode> {
 			return node ? this.filteredChildren.get(node) ?? [] : this.getFilteredRoots();
 		}
 		if (!node) {
-			return this.getProjectNodes();
+			return this.getUnfilteredRoots();
 		}
 
 		return this.getUnfilteredChildren(node);
+	}
+
+	private async getUnfilteredRoots(): Promise<EdtTreeNode[]> {
+		const generation = this.generation;
+		const roots = await this.getProjectNodes();
+		return generation === this.generation ? roots : this.getChildren();
 	}
 
 	private getUnfilteredChildren(node: EdtTreeNode): EdtTreeNode[] {
