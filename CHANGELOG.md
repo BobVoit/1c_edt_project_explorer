@@ -2,6 +2,12 @@
 
 All notable changes to the "1C: EDT Project Explorer" extension are documented here.
 
+## [1.2.0]
+
+- Added live search by node name in the metadata tree, with automatic expansion of paths to matches and a command to clear the filter.
+- Added an extension logo and standardized metadata icon filenames.
+- Added GitHub Actions checks for branch pushes and pull requests, with a downloadable VSIX artifact after successful checks.
+
 ## [1.1.0]
 
 - Improved discovery and refresh behavior for EDT projects.
